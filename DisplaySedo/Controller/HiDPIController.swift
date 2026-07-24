@@ -14,6 +14,7 @@ final class HiDPIController: ObservableObject {
     @Published var lastError: String?
 
     private var activeStates: [String: ActiveState] = [:]
+    private var screenObserver: NSObjectProtocol?
     private let displayService: DisplayServicing
     private let virtualService: VirtualDisplayServicing
     private let store: PreferenceStore
@@ -83,5 +84,39 @@ final class HiDPIController: ObservableObject {
         activeStates[display.uuid] = nil
         activeOptions[display.uuid] = nil
         store.set(nil, for: display.uuid)
+    }
+
+    func start() {
+        refresh()
+        reapplySavedPreferences()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.handleDisplaysChanged()
+            }
+        }
+    }
+
+    func handleDisplaysChanged() {
+        let online = Set(displayService.activeDisplays().map(\.uuid))
+        for (uuid, state) in activeStates where !online.contains(uuid) {
+            if case .virtualMirror(let virtualID) = state {
+                virtualService.destroyDisplay(virtualID)
+            }
+            activeStates[uuid] = nil
+            activeOptions[uuid] = nil
+        }
+        refresh()
+        reapplySavedPreferences()
+    }
+
+    private func reapplySavedPreferences() {
+        for display in displays where activeStates[display.uuid] == nil {
+            guard let preference = store.preference(for: display.uuid) else { continue }
+            apply(HiDPIOption(pointWidth: preference.pointWidth, pointHeight: preference.pointHeight), to: display)
+        }
     }
 }
