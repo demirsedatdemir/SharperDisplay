@@ -81,4 +81,14 @@ final class HiDPIControllerTests: XCTestCase {
         controller.refresh()
         XCTAssertEqual(controller.displays, [panel])
     }
+
+    func testRevertSurfacesUnmirrorFailureButClearsState() {
+        controller.apply(option, to: panel)
+        virtualService.unmirrorError = VirtualDisplayError.mirrorFailed
+        controller.revert(panel)
+        XCTAssertNotNil(controller.lastError)
+        XCTAssertEqual(virtualService.calls.last, "destroy(900)")
+        XCTAssertNil(controller.activeOptions["uuid-1"])
+        XCTAssertNil(store.preference(for: "uuid-1"))
+    }
 }

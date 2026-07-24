@@ -66,14 +66,19 @@ final class HiDPIController: ObservableObject {
 
     func revert(_ display: DisplayInfo) {
         guard let state = activeStates[display.uuid] else { return }
-        switch state {
-        case .systemMode(let original):
-            if let original {
-                try? displayService.setMode(original, on: display.id)
+        do {
+            switch state {
+            case .systemMode(let original):
+                if let original {
+                    try displayService.setMode(original, on: display.id)
+                }
+            case .virtualMirror(let virtualID):
+                defer { virtualService.destroyDisplay(virtualID) }
+                try virtualService.unmirror(physical: display.id)
             }
-        case .virtualMirror(let virtualID):
-            try? virtualService.unmirror(physical: display.id)
-            virtualService.destroyDisplay(virtualID)
+            lastError = nil
+        } catch {
+            lastError = String(describing: error)
         }
         activeStates[display.uuid] = nil
         activeOptions[display.uuid] = nil
