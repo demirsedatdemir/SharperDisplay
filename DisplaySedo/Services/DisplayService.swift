@@ -49,10 +49,11 @@ final class DisplayService: DisplayServicing {
         guard CGBeginDisplayConfiguration(&config) == .success else {
             throw DisplayServiceError.configurationFailed
         }
-        guard CGConfigureDisplayWithDisplayMode(config, displayID, cgMode, nil) == .success,
-              CGCompleteDisplayConfiguration(config, .permanently) == .success
-        else {
+        guard CGConfigureDisplayWithDisplayMode(config, displayID, cgMode, nil) == .success else {
             CGCancelDisplayConfiguration(config)
+            throw DisplayServiceError.configurationFailed
+        }
+        guard CGCompleteDisplayConfiguration(config, .permanently) == .success else {
             throw DisplayServiceError.configurationFailed
         }
     }
