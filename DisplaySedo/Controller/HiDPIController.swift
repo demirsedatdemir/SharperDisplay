@@ -1,0 +1,82 @@
+import AppKit
+import Combine
+import CoreGraphics
+
+@MainActor
+final class HiDPIController: ObservableObject {
+    private enum ActiveState {
+        case systemMode(original: ModeInfo?)
+        case virtualMirror(virtualID: CGDirectDisplayID)
+    }
+
+    @Published private(set) var displays: [DisplayInfo] = []
+    @Published private(set) var activeOptions: [String: HiDPIOption] = [:]
+    @Published var lastError: String?
+
+    private var activeStates: [String: ActiveState] = [:]
+    private let displayService: DisplayServicing
+    private let virtualService: VirtualDisplayServicing
+    private let store: PreferenceStore
+
+    init(displayService: DisplayServicing, virtualService: VirtualDisplayServicing, store: PreferenceStore) {
+        self.displayService = displayService
+        self.virtualService = virtualService
+        self.store = store
+    }
+
+    func refresh() {
+        displays = displayService.activeDisplays().filter { !$0.isVirtual }
+    }
+
+    func options(for display: DisplayInfo) -> [HiDPIOption] {
+        let system = ModeSelection.hiDPIModes(in: displayService.modes(for: display.id))
+            .map { HiDPIOption(pointWidth: $0.pointWidth, pointHeight: $0.pointHeight) }
+        let candidates = ModeSelection.candidateResolutions(panelWidth: display.pixelWidth, panelHeight: display.pixelHeight)
+        var seen = Set<String>()
+        return (system + candidates)
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.pointWidth > $1.pointWidth }
+    }
+
+    func apply(_ option: HiDPIOption, to display: DisplayInfo) {
+        revert(display)
+        do {
+            if let mode = ModeSelection.bestMode(pointWidth: option.pointWidth, pointHeight: option.pointHeight, in: displayService.modes(for: display.id)) {
+                let original = displayService.currentMode(for: display.id)
+                try displayService.setMode(mode, on: display.id)
+                activeStates[display.uuid] = .systemMode(original: original)
+                store.set(DisplayPreference(method: .systemMode, pointWidth: option.pointWidth, pointHeight: option.pointHeight), for: display.uuid)
+            } else {
+                let virtualID = try virtualService.createDisplay(name: display.name, pointWidth: option.pointWidth, pointHeight: option.pointHeight, refreshRate: 60)
+                do {
+                    try virtualService.mirror(physical: display.id, onto: virtualID)
+                } catch {
+                    virtualService.destroyDisplay(virtualID)
+                    throw error
+                }
+                activeStates[display.uuid] = .virtualMirror(virtualID: virtualID)
+                store.set(DisplayPreference(method: .virtualMirror, pointWidth: option.pointWidth, pointHeight: option.pointHeight), for: display.uuid)
+            }
+            activeOptions[display.uuid] = option
+            lastError = nil
+        } catch {
+            lastError = String(describing: error)
+        }
+    }
+
+    func revert(_ display: DisplayInfo) {
+        guard let state = activeStates[display.uuid] else { return }
+        switch state {
+        case .systemMode(let original):
+            if let original {
+                try? displayService.setMode(original, on: display.id)
+            }
+        case .virtualMirror(let virtualID):
+            try? virtualService.unmirror(physical: display.id)
+            virtualService.destroyDisplay(virtualID)
+        }
+        activeStates[display.uuid] = nil
+        activeOptions[display.uuid] = nil
+        store.set(nil, for: display.uuid)
+    }
+}
