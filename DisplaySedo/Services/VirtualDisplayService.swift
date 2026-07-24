@@ -52,9 +52,10 @@ final class VirtualDisplayService: VirtualDisplayServicing {
         guard let display = CGVirtualDisplay(descriptor: descriptor) else { throw VirtualDisplayError.creationFailed }
         let settings = CGVirtualDisplaySettings()
         settings.hiDPI = 1
-        settings.modes = [
-            CGVirtualDisplayMode(width: UInt(pointWidth * 2), height: UInt(pointHeight * 2), refreshRate: refreshRate)
-        ]
+        guard let mode = CGVirtualDisplayMode(width: UInt(pointWidth * 2), height: UInt(pointHeight * 2), refreshRate: refreshRate) else {
+            throw VirtualDisplayError.creationFailed
+        }
+        settings.modes = [mode]
         guard display.apply(settings) else { throw VirtualDisplayError.creationFailed }
         retainedDisplays[display.displayID] = display
         return display.displayID
