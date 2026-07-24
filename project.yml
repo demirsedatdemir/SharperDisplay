@@ -1,0 +1,40 @@
+name: DisplaySedo
+options:
+  bundleIdPrefix: com.sedo
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    ARCHS: arm64
+targets:
+  DisplaySedo:
+    type: application
+    platform: macOS
+    sources: [DisplaySedo]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sedo.DisplaySedo
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_LSUIElement: true
+        SWIFT_OBJC_BRIDGING_HEADER: DisplaySedo/Support/PrivateAPIs.h
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+  DisplaySedoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [DisplaySedoTests]
+    dependencies:
+      - target: DisplaySedo
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+schemes:
+  DisplaySedo:
+    build:
+      targets:
+        DisplaySedo: all
+    test:
+      targets: [DisplaySedoTests]
