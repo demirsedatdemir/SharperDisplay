@@ -10,4 +10,23 @@ enum ModeSelection {
             .filter { $0.pointWidth == pointWidth && $0.pointHeight == pointHeight }
             .max { $0.refreshRate < $1.refreshRate }
     }
+
+    static func candidateResolutions(panelWidth: Int, panelHeight: Int) -> [HiDPIOption] {
+        let aspect = Double(panelWidth) / Double(panelHeight)
+        let steps: [(Int, Int)]
+        if abs(aspect - 16.0 / 9.0) < 0.01 {
+            steps = [(1280, 720), (1600, 900), (1920, 1080), (2048, 1152), (2560, 1440), (3840, 2160)]
+        } else if abs(aspect - 16.0 / 10.0) < 0.01 {
+            steps = [(1280, 800), (1440, 900), (1680, 1050), (1920, 1200), (2560, 1600)]
+        } else {
+            steps = [0.5, 2.0 / 3.0, 0.75, 1.0].map { fraction in
+                (Int((Double(panelWidth) * fraction / 2).rounded()) * 2,
+                 Int((Double(panelHeight) * fraction / 2).rounded()) * 2)
+            }
+        }
+        return steps
+            .filter { $0.0 <= panelWidth && $0.1 <= panelHeight }
+            .map { HiDPIOption(pointWidth: $0.0, pointHeight: $0.1) }
+            .sorted { $0.pointWidth > $1.pointWidth }
+    }
 }
