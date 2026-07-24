@@ -91,4 +91,24 @@ final class HiDPIControllerTests: XCTestCase {
         XCTAssertNil(controller.activeOptions["uuid-1"])
         XCTAssertNil(store.preference(for: "uuid-1"))
     }
+
+    func testReapplyAtTargetPreservesStoredOriginalForRevert() {
+        let original = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 60, cgMode: nil)
+        displayService.modesByDisplay[1] = [systemHiDPIMode, original]
+        displayService.currentByDisplay[1] = systemHiDPIMode
+        var preference = DisplayPreference(method: .systemMode, pointWidth: 1920, pointHeight: 1080)
+        preference.original = DisplayPreference.OriginalMode(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 60)
+        store.set(preference, for: "uuid-1")
+        controller.apply(option, to: panel)
+        controller.revert(panel)
+        XCTAssertEqual(displayService.setModes.last?.mode, original)
+    }
+
+    func testApplyStoresOriginalModeInPreference() {
+        let original = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 60, cgMode: nil)
+        displayService.currentByDisplay[1] = original
+        displayService.modesByDisplay[1] = [systemHiDPIMode]
+        controller.apply(option, to: panel)
+        XCTAssertEqual(store.preference(for: "uuid-1")?.original?.pointWidth, 2560)
+    }
 }

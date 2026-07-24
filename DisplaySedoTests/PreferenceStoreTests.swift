@@ -28,4 +28,12 @@ final class PreferenceStoreTests: XCTestCase {
         store.set(nil, for: "uuid-1")
         XCTAssertNil(store.preference(for: "uuid-1"))
     }
+
+    func testRoundTripWithOriginalMode() {
+        let store = PreferenceStore(defaults: defaults)
+        var preference = DisplayPreference(method: .systemMode, pointWidth: 1920, pointHeight: 1080)
+        preference.original = DisplayPreference.OriginalMode(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 60)
+        store.set(preference, for: "uuid-1")
+        XCTAssertEqual(store.preference(for: "uuid-1"), preference)
+    }
 }

@@ -13,6 +13,15 @@ enum DisplayServiceError: Error {
     case configurationFailed
 }
 
+extension DisplayServiceError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .modeUnavailable: "Seçilen mod bu ekranda kullanılamıyor"
+        case .configurationFailed: "Ekran yapılandırması başarısız oldu"
+        }
+    }
+}
+
 final class DisplayService: DisplayServicing {
     static let virtualVendorID: UInt32 = 0x5344
 

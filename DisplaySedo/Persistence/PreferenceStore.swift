@@ -6,9 +6,18 @@ struct DisplayPreference: Codable, Equatable {
         case virtualMirror
     }
 
+    struct OriginalMode: Codable, Equatable {
+        let pointWidth: Int
+        let pointHeight: Int
+        let pixelWidth: Int
+        let pixelHeight: Int
+        let refreshRate: Double
+    }
+
     let method: Method
     let pointWidth: Int
     let pointHeight: Int
+    var original: OriginalMode? = nil
 }
 
 final class PreferenceStore {

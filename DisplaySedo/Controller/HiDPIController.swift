@@ -43,10 +43,14 @@ final class HiDPIController: ObservableObject {
         revert(display)
         do {
             if let mode = ModeSelection.bestMode(pointWidth: option.pointWidth, pointHeight: option.pointHeight, in: displayService.modes(for: display.id)) {
-                let original = displayService.currentMode(for: display.id)
+                let original = originalMode(before: mode, on: display)
                 try displayService.setMode(mode, on: display.id)
                 activeStates[display.uuid] = .systemMode(original: original)
-                store.set(DisplayPreference(method: .systemMode, pointWidth: option.pointWidth, pointHeight: option.pointHeight), for: display.uuid)
+                var preference = DisplayPreference(method: .systemMode, pointWidth: option.pointWidth, pointHeight: option.pointHeight)
+                preference.original = original.map {
+                    DisplayPreference.OriginalMode(pointWidth: $0.pointWidth, pointHeight: $0.pointHeight, pixelWidth: $0.pixelWidth, pixelHeight: $0.pixelHeight, refreshRate: $0.refreshRate)
+                }
+                store.set(preference, for: display.uuid)
             } else {
                 let virtualID = try virtualService.createDisplay(name: display.name, pointWidth: option.pointWidth, pointHeight: option.pointHeight, refreshRate: 60)
                 do {
@@ -61,7 +65,7 @@ final class HiDPIController: ObservableObject {
             activeOptions[display.uuid] = option
             lastError = nil
         } catch {
-            lastError = String(describing: error)
+            lastError = error.localizedDescription
         }
     }
 
@@ -79,7 +83,7 @@ final class HiDPIController: ObservableObject {
             }
             lastError = nil
         } catch {
-            lastError = String(describing: error)
+            lastError = error.localizedDescription
         }
         activeStates[display.uuid] = nil
         activeOptions[display.uuid] = nil
@@ -118,5 +122,13 @@ final class HiDPIController: ObservableObject {
             guard let preference = store.preference(for: display.uuid) else { continue }
             apply(HiDPIOption(pointWidth: preference.pointWidth, pointHeight: preference.pointHeight), to: display)
         }
+    }
+
+    private func originalMode(before target: ModeInfo, on display: DisplayInfo) -> ModeInfo? {
+        guard let current = displayService.currentMode(for: display.id) else { return nil }
+        guard current == target else { return current }
+        guard let stored = store.preference(for: display.uuid)?.original else { return nil }
+        let candidate = ModeInfo(pointWidth: stored.pointWidth, pointHeight: stored.pointHeight, pixelWidth: stored.pixelWidth, pixelHeight: stored.pixelHeight, refreshRate: stored.refreshRate, cgMode: nil)
+        return displayService.modes(for: display.id).first { $0 == candidate }
     }
 }

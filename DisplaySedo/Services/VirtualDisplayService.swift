@@ -15,6 +15,16 @@ enum VirtualDisplayError: Error {
     case mirrorFailed
 }
 
+extension VirtualDisplayError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: "Sanal ekran bu macOS sürümünde desteklenmiyor"
+        case .creationFailed: "Sanal ekran oluşturulamadı"
+        case .mirrorFailed: "Ekran aynalama başarısız oldu"
+        }
+    }
+}
+
 final class VirtualDisplayService: VirtualDisplayServicing {
     private var retainedDisplays: [CGDirectDisplayID: CGVirtualDisplay] = [:]
     private var serialCounter: UInt = 0
