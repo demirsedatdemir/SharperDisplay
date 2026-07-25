@@ -18,7 +18,7 @@ targets:
         GENERATE_INFOPLIST_FILE: true
         INFOPLIST_KEY_LSUIElement: true
         SWIFT_OBJC_BRIDGING_HEADER: DisplaySedo/Support/PrivateAPIs.h
-        OTHER_LDFLAGS: -framework CoreDisplay -F /System/Library/PrivateFrameworks -framework DisplayServices -framework OSD
+        OTHER_LDFLAGS: -framework CoreDisplay -F /System/Library/PrivateFrameworks -framework DisplayServices
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
   DisplaySedoTests:

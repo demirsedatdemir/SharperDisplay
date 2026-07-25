@@ -29,6 +29,7 @@ final class FakeKeyRemap: KeyRemapping {
     func remove() -> Bool { removals += 1; return true }
 }
 
+@MainActor
 final class FakeOSD: OSDPresenting {
     private(set) var shown: [(level: Double, display: CGDirectDisplayID)] = []
 
