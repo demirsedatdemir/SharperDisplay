@@ -1,9 +1,12 @@
 import AppKit
 import Combine
 import CoreGraphics
+import os
 
 @MainActor
 final class BrightnessController: ObservableObject {
+    private static let log = Logger(subsystem: "com.sedo.DisplaySedo", category: "brightness")
+
     @Published private(set) var levels: [String: Double] = [:]
     @Published private(set) var keysEnabled = false
 
@@ -12,6 +15,7 @@ final class BrightnessController: ObservableObject {
     private let brightnessService: BrightnessServicing
     private let store: PreferenceStore
     private var keyMonitor: MediaKeyMonitor?
+    private var keyRetryTask: Task<Void, Never>?
     private var screenObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
 
@@ -95,6 +99,7 @@ final class BrightnessController: ObservableObject {
             monitor.requestPermission()
         }
         keysEnabled = monitor.start()
+        scheduleKeyRetryIfNeeded()
     }
 
     func retryKeyCapture() {
@@ -107,11 +112,36 @@ final class BrightnessController: ObservableObject {
             monitor.requestPermission()
         }
         keysEnabled = monitor.start()
+        scheduleKeyRetryIfNeeded()
+    }
+
+    private func scheduleKeyRetryIfNeeded() {
+        guard !keysEnabled, keyRetryTask == nil else { return }
+        keyRetryTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard let self, let monitor = self.keyMonitor else { return }
+                guard monitor.isTrusted else { continue }
+                if monitor.start() {
+                    self.keysEnabled = true
+                    self.keyRetryTask = nil
+                    return
+                }
+            }
+        }
     }
 
     func handle(_ key: MediaKey) -> Bool {
-        guard let display = displayUnderCursor(), !display.isBuiltin else { return false }
+        guard let display = displayUnderCursor() else {
+            Self.log.notice("no display resolved under cursor")
+            return false
+        }
+        guard !display.isBuiltin else {
+            Self.log.notice("cursor on builtin display, passing key to system")
+            return false
+        }
         step(key == .brightnessUp ? 1 : -1, for: display)
+        Self.log.notice("adjusted \(display.name, privacy: .public) to \(BrightnessMath.percentage(self.level(for: display)))%")
         return true
     }
 

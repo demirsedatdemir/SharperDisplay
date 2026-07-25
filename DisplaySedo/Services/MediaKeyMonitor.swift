@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
+import os
 
 enum MediaKey {
     case brightnessUp
@@ -11,6 +12,7 @@ enum MediaKey {
 final class MediaKeyMonitor {
     private static let systemDefinedType: UInt32 = 14
     private static let auxControlSubtype: Int16 = 8
+    private static let log = Logger(subsystem: "com.sedo.DisplaySedo", category: "keys")
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -32,7 +34,10 @@ final class MediaKeyMonitor {
     @discardableResult
     func start() -> Bool {
         guard tap == nil else { return true }
-        guard isTrusted else { return false }
+        guard isTrusted else {
+            Self.log.notice("event tap not started: process is not AX trusted")
+            return false
+        }
         let mask = CGEventMask(1 << Self.systemDefinedType)
         guard let port = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
@@ -45,12 +50,16 @@ final class MediaKeyMonitor {
                 return MainActor.assumeIsolated { monitor.process(type: type, event: event) }
             },
             userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else { return false }
+        ) else {
+            Self.log.error("CGEvent.tapCreate failed despite AX trust (stale permission?)")
+            return false
+        }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
         tap = port
         runLoopSource = source
+        Self.log.notice("event tap active")
         return true
     }
 
@@ -87,6 +96,8 @@ final class MediaKeyMonitor {
         case 3: key = .brightnessDown
         default: return Unmanaged.passUnretained(event)
         }
-        return handler(key) ? nil : Unmanaged.passUnretained(event)
+        let consumed = handler(key)
+        Self.log.notice("brightness key \(keyCode) consumed=\(consumed)")
+        return consumed ? nil : Unmanaged.passUnretained(event)
     }
 }
