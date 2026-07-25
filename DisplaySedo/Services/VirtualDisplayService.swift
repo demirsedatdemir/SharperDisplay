@@ -4,7 +4,7 @@ import Foundation
 protocol VirtualDisplayServicing {
     var isAvailable: Bool { get }
     func createDisplay(name: String, pointSizes: [HiDPIOption], refreshRate: Double) throws -> CGDirectDisplayID
-    func attach(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) throws
+    func attachOnce(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) -> Bool
     func destroyDisplay(_ id: CGDirectDisplayID)
 }
 
@@ -74,14 +74,8 @@ final class VirtualDisplayService: VirtualDisplayServicing {
         return display
     }
 
-    func attach(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) throws {
-        for attempt in 0..<10 {
-            if attempt > 0 { usleep(600_000) }
-            if configureMirror(slave: virtualID, master: physical) == .success {
-                return
-            }
-        }
-        throw VirtualDisplayError.mirrorFailed
+    func attachOnce(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) -> Bool {
+        configureMirror(slave: virtualID, master: physical) == .success
     }
 
     private func configureMirror(slave: CGDirectDisplayID, master: CGDirectDisplayID) -> CGError {

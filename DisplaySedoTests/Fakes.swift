@@ -44,11 +44,16 @@ final class FakeVirtualDisplayService: VirtualDisplayServicing {
     }
 
     var onMirror: (() -> Void)?
+    var attachSucceeds = true
 
-    func attach(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) throws {
-        if let mirrorError { throw mirrorError }
+    func attachOnce(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) -> Bool {
+        guard attachSucceeds else {
+            calls.append("attachFail(\(virtualID)->\(physical))")
+            return false
+        }
         calls.append("attach(\(virtualID)->\(physical))")
         onMirror?()
+        return true
     }
 
     func destroyDisplay(_ id: CGDirectDisplayID) {

@@ -56,6 +56,11 @@ struct DisplayPanelSection: View {
                 Text(display.name)
                     .fontWeight(.semibold)
                 Spacer()
+                if controller.preparing.contains(display.uuid) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .help("HiDPI hazırlanıyor")
+                }
                 Toggle("HiDPI", isOn: hiDPIBinding)
                     .toggleStyle(.switch)
                     .controlSize(.small)

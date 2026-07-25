@@ -7,6 +7,7 @@ struct DisplayInfo: Equatable, Identifiable {
     let pixelWidth: Int
     let pixelHeight: Int
     let isVirtual: Bool
+    var isBuiltin: Bool = false
 }
 
 struct ModeInfo: Equatable {

@@ -25,9 +25,10 @@ final class HiDPIControllerReconfigurationTests: XCTestCase {
         ModeInfo(pointWidth: 1920, pointHeight: 1080, pixelWidth: 3840, pixelHeight: 2160, refreshRate: 75, cgMode: nil)
     }
 
-    func testDisconnectCleansUpVirtualDisplayAndKeepsPreference() {
+    func testDisconnectCleansUpVirtualDisplayAndKeepsPreference() async {
         virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
         controller.apply(option, to: panel)
+        await controller.awaitPreparation(for: "uuid-1")
         displayService.displays = []
         controller.handleDisplaysChanged()
         XCTAssertEqual(virtualService.calls.last, "destroy(900)")
@@ -35,18 +36,20 @@ final class HiDPIControllerReconfigurationTests: XCTestCase {
         XCTAssertNotNil(store.preference(for: "uuid-1"))
     }
 
-    func testReconnectReappliesSavedPreference() {
+    func testReconnectReappliesSavedPreference() async {
         virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
         store.set(DisplayPreference(method: .virtualMirror, pointWidth: 1920, pointHeight: 1080), for: "uuid-1")
         controller.handleDisplaysChanged()
+        await controller.awaitPreparation(for: "uuid-1")
         XCTAssertEqual(virtualService.calls, ["create(5)", "attach(900->1)"])
         XCTAssertEqual(controller.activeOptions["uuid-1"], option)
     }
 
-    func testStartAppliesSavedPreferences() {
+    func testStartAppliesSavedPreferences() async {
         virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
         store.set(DisplayPreference(method: .virtualMirror, pointWidth: 1920, pointHeight: 1080), for: "uuid-1")
         controller.start()
+        await controller.awaitPreparation(for: "uuid-1")
         XCTAssertEqual(virtualService.calls, ["create(5)", "attach(900->1)"])
     }
 }

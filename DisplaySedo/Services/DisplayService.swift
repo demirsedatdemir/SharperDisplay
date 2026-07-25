@@ -39,7 +39,8 @@ final class DisplayService: DisplayServicing {
                 name: Self.name(for: id),
                 pixelWidth: panel?.width ?? 0,
                 pixelHeight: panel?.height ?? 0,
-                isVirtual: CGDisplayVendorNumber(id) == Self.virtualVendorID
+                isVirtual: CGDisplayVendorNumber(id) == Self.virtualVendorID,
+                isBuiltin: CGDisplayIsBuiltin(id) != 0
             )
         }
     }
