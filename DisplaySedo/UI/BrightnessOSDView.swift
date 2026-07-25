@@ -3,14 +3,15 @@ import SwiftUI
 struct BrightnessOSDView: View {
     let level: Double
     let displayName: String
+    var drawsBackground = false
 
-    static let size = CGSize(width: 296, height: 72)
+    static let size = CGSize(width: 296, height: 63)
+    static let cornerRadius: CGFloat = 18
     private let ticks = 16
     private let trackHeight: CGFloat = 6
-    private let cornerRadius: CGFloat = 18
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(displayName)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.primary)
@@ -28,13 +29,14 @@ struct BrightnessOSDView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(.vertical, 11)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5)
-        )
+        .background {
+            if drawsBackground {
+                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                    .fill(.regularMaterial)
+            }
+        }
     }
 
     private var track: some View {

@@ -21,11 +21,22 @@ final class OSDService: OSDPresenting {
         guard let screen = screen(for: displayID) else { return }
         let panel = panel ?? makePanel()
         self.panel = panel
-        panel.contentView = NSHostingView(rootView: BrightnessOSDView(level: level, displayName: displayName))
+        panel.contentView = makeContentView(level: level, displayName: displayName)
         panel.setFrame(frame(on: screen), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
         scheduleHide()
+    }
+
+    private func makeContentView(level: Double, displayName: String) -> NSView {
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView(frame: CGRect(origin: .zero, size: size))
+            glass.cornerRadius = BrightnessOSDView.cornerRadius
+            glass.style = .regular
+            glass.contentView = NSHostingView(rootView: BrightnessOSDView(level: level, displayName: displayName))
+            return glass
+        }
+        return NSHostingView(rootView: BrightnessOSDView(level: level, displayName: displayName, drawsBackground: true))
     }
 
     private func makePanel() -> NSPanel {
