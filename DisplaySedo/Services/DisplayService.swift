@@ -7,6 +7,7 @@ protocol DisplayServicing {
     func currentMode(for displayID: CGDirectDisplayID) -> ModeInfo?
     func setMode(_ mode: ModeInfo, on displayID: CGDirectDisplayID) throws
     func displayOrigins() -> [CGDirectDisplayID: CGPoint]
+    func displayFrames() -> [CGDirectDisplayID: CGRect]
     func setOrigins(_ origins: [CGDirectDisplayID: CGPoint]) throws
 }
 
@@ -79,6 +80,17 @@ final class DisplayService: DisplayServicing {
             origins[id] = CGDisplayBounds(id).origin
         }
         return origins
+    }
+
+    func displayFrames() -> [CGDirectDisplayID: CGRect] {
+        var count: UInt32 = 0
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return [:] }
+        var frames: [CGDirectDisplayID: CGRect] = [:]
+        for id in ids.prefix(Int(count)) {
+            frames[id] = CGDisplayBounds(id)
+        }
+        return frames
     }
 
     func setOrigins(_ origins: [CGDirectDisplayID: CGPoint]) throws {

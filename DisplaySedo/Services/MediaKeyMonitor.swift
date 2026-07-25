@@ -1,0 +1,92 @@
+import AppKit
+import ApplicationServices
+import CoreGraphics
+
+enum MediaKey {
+    case brightnessUp
+    case brightnessDown
+}
+
+@MainActor
+final class MediaKeyMonitor {
+    private static let systemDefinedType: UInt32 = 14
+    private static let auxControlSubtype: Int16 = 8
+
+    private var tap: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
+    private let handler: (MediaKey) -> Bool
+
+    init(handler: @escaping (MediaKey) -> Bool) {
+        self.handler = handler
+    }
+
+    var isTrusted: Bool {
+        AXIsProcessTrusted()
+    }
+
+    func requestPermission() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    @discardableResult
+    func start() -> Bool {
+        guard tap == nil else { return true }
+        guard isTrusted else { return false }
+        let mask = CGEventMask(1 << Self.systemDefinedType)
+        guard let port = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: mask,
+            callback: { _, type, event, context in
+                guard let context else { return Unmanaged.passUnretained(event) }
+                let monitor = Unmanaged<MediaKeyMonitor>.fromOpaque(context).takeUnretainedValue()
+                return MainActor.assumeIsolated { monitor.process(type: type, event: event) }
+            },
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else { return false }
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+        tap = port
+        runLoopSource = source
+        return true
+    }
+
+    func stop() {
+        if let tap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+        }
+        if let runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+        }
+        tap = nil
+        runLoopSource = nil
+    }
+
+    private func process(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap {
+                CGEvent.tapEnable(tap: tap, enable: true)
+            }
+            return Unmanaged.passUnretained(event)
+        }
+        guard type.rawValue == Self.systemDefinedType,
+              let nsEvent = NSEvent(cgEvent: event),
+              nsEvent.subtype.rawValue == Self.auxControlSubtype
+        else { return Unmanaged.passUnretained(event) }
+        let data = nsEvent.data1
+        let keyCode = Int32((data & 0xFFFF_0000) >> 16)
+        let keyFlags = data & 0x0000_FFFF
+        let isKeyDown = ((keyFlags & 0xFF00) >> 8) == 0x0A
+        guard isKeyDown else { return Unmanaged.passUnretained(event) }
+        let key: MediaKey
+        switch keyCode {
+        case 2: key = .brightnessUp
+        case 3: key = .brightnessDown
+        default: return Unmanaged.passUnretained(event)
+        }
+        return handler(key) ? nil : Unmanaged.passUnretained(event)
+    }
+}

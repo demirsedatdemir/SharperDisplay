@@ -23,9 +23,12 @@ final class FakeDisplayService: DisplayServicing {
     }
 
     var origins: [CGDirectDisplayID: CGPoint] = [:]
+    var frames: [CGDirectDisplayID: CGRect] = [:]
     private(set) var setOriginsCalls: [[CGDirectDisplayID: CGPoint]] = []
 
     func displayOrigins() -> [CGDirectDisplayID: CGPoint] { origins }
+
+    func displayFrames() -> [CGDirectDisplayID: CGRect] { frames }
 
     func setOrigins(_ origins: [CGDirectDisplayID: CGPoint]) throws {
         setOriginsCalls.append(origins)

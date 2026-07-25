@@ -1,0 +1,130 @@
+import AppKit
+import Combine
+import CoreGraphics
+
+@MainActor
+final class BrightnessController: ObservableObject {
+    @Published private(set) var levels: [String: Double] = [:]
+    @Published private(set) var keysEnabled = false
+
+    private var displays: [DisplayInfo] = []
+    private let displayService: DisplayServicing
+    private let brightnessService: BrightnessServicing
+    private let store: PreferenceStore
+    private var keyMonitor: MediaKeyMonitor?
+    private var screenObserver: NSObjectProtocol?
+    private var terminationObserver: NSObjectProtocol?
+
+    init(displayService: DisplayServicing, brightnessService: BrightnessServicing, store: PreferenceStore) {
+        self.displayService = displayService
+        self.brightnessService = brightnessService
+        self.store = store
+    }
+
+    func level(for display: DisplayInfo) -> Double {
+        levels[display.uuid] ?? store.brightness(for: display.uuid) ?? BrightnessMath.maximum
+    }
+
+    func backend(for display: DisplayInfo) -> BrightnessBackend {
+        brightnessService.backend(for: display.id)
+    }
+
+    func setLevel(_ level: Double, for display: DisplayInfo) {
+        let clamped = BrightnessMath.clamp(level)
+        levels[display.uuid] = clamped
+        store.setBrightness(clamped, for: display.uuid)
+        brightnessService.setLevel(clamped, on: display.id)
+    }
+
+    func step(_ direction: Int, for display: DisplayInfo) {
+        setLevel(BrightnessMath.stepped(level(for: display), direction: direction), for: display)
+    }
+
+    func start() {
+        refreshDisplays()
+        startKeyCapture()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshDisplays()
+            }
+        }
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.resetAll()
+            }
+        }
+    }
+
+    func refreshDisplays() {
+        displays = displayService.activeDisplays().filter { !$0.isVirtual }
+        for display in displays {
+            guard let stored = store.brightness(for: display.uuid) else { continue }
+            levels[display.uuid] = stored
+        }
+        reapply()
+    }
+
+    func reapply() {
+        for display in displays {
+            let level = level(for: display)
+            guard level < BrightnessMath.maximum else { continue }
+            brightnessService.setLevel(level, on: display.id)
+        }
+    }
+
+    func resetAll() {
+        for display in displays {
+            brightnessService.reset(display.id)
+        }
+    }
+
+    private func startKeyCapture() {
+        let monitor = MediaKeyMonitor { [weak self] key in
+            self?.handle(key) ?? false
+        }
+        keyMonitor = monitor
+        if !monitor.isTrusted {
+            monitor.requestPermission()
+        }
+        keysEnabled = monitor.start()
+    }
+
+    func retryKeyCapture() {
+        guard !keysEnabled else { return }
+        guard let monitor = keyMonitor else {
+            startKeyCapture()
+            return
+        }
+        if !monitor.isTrusted {
+            monitor.requestPermission()
+        }
+        keysEnabled = monitor.start()
+    }
+
+    func handle(_ key: MediaKey) -> Bool {
+        guard let display = displayUnderCursor(), !display.isBuiltin else { return false }
+        step(key == .brightnessUp ? 1 : -1, for: display)
+        return true
+    }
+
+    private func displayUnderCursor() -> DisplayInfo? {
+        let frames = displayService.displayFrames()
+        let cursor = flippedCursorLocation(in: frames)
+        guard let id = CursorRouting.display(at: cursor, in: frames) else { return nil }
+        return displays.first { $0.id == id }
+    }
+
+    private func flippedCursorLocation(in frames: [CGDirectDisplayID: CGRect]) -> CGPoint {
+        let location = NSEvent.mouseLocation
+        let maxY = frames.values.map(\.maxY).max() ?? 0
+        return CGPoint(x: location.x, y: maxY - location.y)
+    }
+}

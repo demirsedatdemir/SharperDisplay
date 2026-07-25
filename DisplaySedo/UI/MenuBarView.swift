@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MenuBarView: View {
     @ObservedObject var controller: HiDPIController
+    @ObservedObject var brightness: BrightnessController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -12,7 +13,17 @@ struct MenuBarView: View {
                     .padding(.vertical, 12)
             }
             ForEach(controller.displays) { display in
-                DisplayPanelSection(controller: controller, display: display)
+                DisplayPanelSection(controller: controller, brightness: brightness, display: display)
+            }
+            if !brightness.keysEnabled, !controller.displays.isEmpty {
+                Button {
+                    brightness.retryKeyCapture()
+                } label: {
+                    Label("Parlaklık tuşları için erişilebilirlik izni ver", systemImage: "lock.shield")
+                        .font(.caption)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.orange)
             }
             if let lastError = controller.lastError {
                 Label(lastError, systemImage: "exclamationmark.triangle.fill")
@@ -42,6 +53,7 @@ struct MenuBarView: View {
 
 struct DisplayPanelSection: View {
     @ObservedObject var controller: HiDPIController
+    @ObservedObject var brightness: BrightnessController
     let display: DisplayInfo
     @State private var sliderIndex: Double = 0
 
@@ -70,6 +82,30 @@ struct DisplayPanelSection: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.07)))
+
+            HStack {
+                Text(brightness.backend(for: display) == .hardware ? "Parlaklık" : "Parlaklık (Yazılım)")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(BrightnessMath.percentage(brightness.level(for: display)))%")
+                    .monospacedDigit()
+            }
+            .font(.callout)
+            .padding(.horizontal, 4)
+
+            HStack(spacing: 10) {
+                Image(systemName: "sun.max")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Slider(
+                    value: Binding(
+                        get: { brightness.level(for: display) },
+                        set: { brightness.setLevel($0, for: display) }
+                    ),
+                    in: BrightnessMath.minimum...BrightnessMath.maximum
+                )
+            }
+            .padding(.horizontal, 4)
 
             HStack {
                 Text("Çözünürlük")

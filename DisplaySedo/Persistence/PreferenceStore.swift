@@ -39,6 +39,22 @@ final class PreferenceStore {
         defaults.set(data, forKey: key)
     }
 
+    private let brightnessKey = "displayBrightness"
+
+    func brightness(for uuid: String) -> Double? {
+        allBrightness()[uuid]
+    }
+
+    func setBrightness(_ level: Double?, for uuid: String) {
+        var map = allBrightness()
+        map[uuid] = level
+        defaults.set(map, forKey: brightnessKey)
+    }
+
+    private func allBrightness() -> [String: Double] {
+        defaults.dictionary(forKey: brightnessKey) as? [String: Double] ?? [:]
+    }
+
     private func allPreferences() -> [String: DisplayPreference] {
         guard let data = defaults.data(forKey: key),
               let map = try? JSONDecoder().decode([String: DisplayPreference].self, from: data)
