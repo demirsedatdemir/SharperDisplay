@@ -37,4 +37,6 @@
 - (BOOL)applySettings:(CGVirtualDisplaySettings *)settings;
 @end
 
+extern CFDictionaryRef CoreDisplay_DisplayCreateInfoDictionary(CGDirectDisplayID display);
+
 #endif

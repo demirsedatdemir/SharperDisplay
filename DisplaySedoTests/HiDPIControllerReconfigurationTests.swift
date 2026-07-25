@@ -33,13 +33,13 @@ final class HiDPIControllerReconfigurationTests: XCTestCase {
     func testReconnectReappliesSavedPreference() {
         store.set(DisplayPreference(method: .virtualMirror, pointWidth: 1920, pointHeight: 1080), for: "uuid-1")
         controller.handleDisplaysChanged()
-        XCTAssertEqual(virtualService.calls, ["create(1920x1080)", "mirror(1->900)"])
+        XCTAssertEqual(virtualService.calls, ["create(5)", "mirror(1->900)"])
         XCTAssertEqual(controller.activeOptions["uuid-1"], option)
     }
 
     func testStartAppliesSavedPreferences() {
         store.set(DisplayPreference(method: .virtualMirror, pointWidth: 1920, pointHeight: 1080), for: "uuid-1")
         controller.start()
-        XCTAssertEqual(virtualService.calls, ["create(1920x1080)", "mirror(1->900)"])
+        XCTAssertEqual(virtualService.calls, ["create(5)", "mirror(1->900)"])
     }
 }

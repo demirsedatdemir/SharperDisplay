@@ -3,7 +3,7 @@ import Foundation
 
 protocol VirtualDisplayServicing {
     var isAvailable: Bool { get }
-    func createDisplay(name: String, pointWidth: Int, pointHeight: Int, refreshRate: Double) throws -> CGDirectDisplayID
+    func createDisplay(name: String, pointSizes: [HiDPIOption], refreshRate: Double) throws -> CGDirectDisplayID
     func mirror(physical: CGDirectDisplayID, onto virtualID: CGDirectDisplayID) throws
     func unmirror(physical: CGDirectDisplayID) throws
     func destroyDisplay(_ id: CGDirectDisplayID)
@@ -27,18 +27,17 @@ extension VirtualDisplayError: LocalizedError {
 
 final class VirtualDisplayService: VirtualDisplayServicing {
     private var retainedDisplays: [CGDirectDisplayID: CGVirtualDisplay] = [:]
-    private var serialCounter: UInt = 0
 
     var isAvailable: Bool {
         NSClassFromString("CGVirtualDisplay") != nil
     }
 
-    func createDisplay(name: String, pointWidth: Int, pointHeight: Int, refreshRate: Double) throws -> CGDirectDisplayID {
+    func createDisplay(name: String, pointSizes: [HiDPIOption], refreshRate: Double) throws -> CGDirectDisplayID {
         guard isAvailable else { throw VirtualDisplayError.unavailable }
+        guard !pointSizes.isEmpty else { throw VirtualDisplayError.creationFailed }
         for attempt in 0..<3 {
             if attempt > 0 { usleep(300_000) }
-            serialCounter += 1
-            if let display = buildDisplay(name: name, pointWidth: pointWidth, pointHeight: pointHeight, refreshRate: refreshRate, serial: serialCounter) {
+            if let display = buildDisplay(name: name, pointSizes: pointSizes, refreshRate: refreshRate) {
                 retainedDisplays[display.displayID] = display
                 return display.displayID
             }
@@ -46,27 +45,32 @@ final class VirtualDisplayService: VirtualDisplayServicing {
         throw VirtualDisplayError.creationFailed
     }
 
-    private func buildDisplay(name: String, pointWidth: Int, pointHeight: Int, refreshRate: Double, serial: UInt) -> CGVirtualDisplay? {
+    private func buildDisplay(name: String, pointSizes: [HiDPIOption], refreshRate: Double) -> CGVirtualDisplay? {
+        let maxWidth = pointSizes.map(\.pointWidth).max() ?? 0
+        let maxHeight = pointSizes.map(\.pointHeight).max() ?? 0
         let descriptor = CGVirtualDisplayDescriptor()
         descriptor.name = name
-        descriptor.queue = DispatchQueue.main
-        descriptor.maxPixelsWide = UInt(pointWidth * 2)
-        descriptor.maxPixelsHigh = UInt(pointHeight * 2)
-        descriptor.sizeInMillimeters = CGSize(width: 600, height: 340)
-        descriptor.whitePoint = CGPoint(x: 0.3128, y: 0.3292)
-        descriptor.redPrimary = CGPoint(x: 0.6797, y: 0.3203)
-        descriptor.greenPrimary = CGPoint(x: 0.2109, y: 0.7109)
-        descriptor.bluePrimary = CGPoint(x: 0.1494, y: 0.0615)
+        descriptor.queue = DispatchQueue.global(qos: .userInteractive)
+        descriptor.maxPixelsWide = UInt(maxWidth * 2)
+        descriptor.maxPixelsHigh = UInt(maxHeight * 2)
+        let diagonal = Double(maxWidth * maxWidth + maxHeight * maxHeight).squareRoot()
+        let ratio = (24.0 * 25.4) / diagonal
+        descriptor.sizeInMillimeters = CGSize(width: Double(maxWidth) * ratio, height: Double(maxHeight) * ratio)
+        descriptor.whitePoint = CGPoint(x: 0.950, y: 1.000)
+        descriptor.redPrimary = CGPoint(x: 0.454, y: 0.242)
+        descriptor.greenPrimary = CGPoint(x: 0.353, y: 0.674)
+        descriptor.bluePrimary = CGPoint(x: 0.157, y: 0.084)
         descriptor.vendorID = UInt(DisplayService.virtualVendorID)
-        descriptor.productID = UInt(pointWidth)
-        descriptor.serialNum = serial
+        descriptor.productID = UInt(min(maxWidth, 0xFFFF))
+        descriptor.serialNum = UInt.random(in: 1...UInt(UInt32.max))
         guard let display = CGVirtualDisplay(descriptor: descriptor) else { return nil }
         let settings = CGVirtualDisplaySettings()
         settings.hiDPI = 1
-        guard let mode = CGVirtualDisplayMode(width: UInt(pointWidth * 2), height: UInt(pointHeight * 2), refreshRate: refreshRate) else {
-            return nil
+        let modes = pointSizes.compactMap {
+            CGVirtualDisplayMode(width: UInt($0.pointWidth * 2), height: UInt($0.pointHeight * 2), refreshRate: refreshRate)
         }
-        settings.modes = [mode]
+        guard modes.count == pointSizes.count else { return nil }
+        settings.modes = modes
         guard display.apply(settings) else { return nil }
         return display
     }

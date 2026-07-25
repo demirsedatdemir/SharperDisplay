@@ -6,6 +6,8 @@ protocol DisplayServicing {
     func modes(for displayID: CGDirectDisplayID) -> [ModeInfo]
     func currentMode(for displayID: CGDirectDisplayID) -> ModeInfo?
     func setMode(_ mode: ModeInfo, on displayID: CGDirectDisplayID) throws
+    func displayOrigins() -> [CGDirectDisplayID: CGPoint]
+    func setOrigins(_ origins: [CGDirectDisplayID: CGPoint]) throws
 }
 
 enum DisplayServiceError: Error {
@@ -67,6 +69,34 @@ final class DisplayService: DisplayServicing {
         }
     }
 
+    func displayOrigins() -> [CGDirectDisplayID: CGPoint] {
+        var count: UInt32 = 0
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return [:] }
+        var origins: [CGDirectDisplayID: CGPoint] = [:]
+        for id in ids.prefix(Int(count)) {
+            origins[id] = CGDisplayBounds(id).origin
+        }
+        return origins
+    }
+
+    func setOrigins(_ origins: [CGDirectDisplayID: CGPoint]) throws {
+        guard !origins.isEmpty else { return }
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success else {
+            throw DisplayServiceError.configurationFailed
+        }
+        for (id, origin) in origins {
+            guard CGConfigureDisplayOrigin(config, id, Int32(origin.x), Int32(origin.y)) == .success else {
+                CGCancelDisplayConfiguration(config)
+                throw DisplayServiceError.configurationFailed
+            }
+        }
+        guard CGCompleteDisplayConfiguration(config, .permanently) == .success else {
+            throw DisplayServiceError.configurationFailed
+        }
+    }
+
     private static func uuid(for id: CGDirectDisplayID) -> String {
         guard let cfUUID = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else {
             return String(id)
@@ -75,6 +105,11 @@ final class DisplayService: DisplayServicing {
     }
 
     private static func name(for id: CGDirectDisplayID) -> String {
+        if let dictionary = CoreDisplay_DisplayCreateInfoDictionary(id)?.takeRetainedValue() as NSDictionary?,
+           let names = dictionary["DisplayProductName"] as? [String: String],
+           let name = names["tr_TR"] ?? names["en_US"] ?? names.first?.value {
+            return name
+        }
         let match = NSScreen.screens.first {
             ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == id
         }

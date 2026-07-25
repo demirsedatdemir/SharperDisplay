@@ -21,6 +21,15 @@ final class FakeDisplayService: DisplayServicing {
         setModes.append((mode, displayID))
         currentByDisplay[displayID] = mode
     }
+
+    var origins: [CGDirectDisplayID: CGPoint] = [:]
+    private(set) var setOriginsCalls: [[CGDirectDisplayID: CGPoint]] = []
+
+    func displayOrigins() -> [CGDirectDisplayID: CGPoint] { origins }
+
+    func setOrigins(_ origins: [CGDirectDisplayID: CGPoint]) throws {
+        setOriginsCalls.append(origins)
+    }
 }
 
 final class FakeVirtualDisplayService: VirtualDisplayServicing {
@@ -30,14 +39,17 @@ final class FakeVirtualDisplayService: VirtualDisplayServicing {
     var unmirrorError: Error?
     private(set) var calls: [String] = []
 
-    func createDisplay(name: String, pointWidth: Int, pointHeight: Int, refreshRate: Double) throws -> CGDirectDisplayID {
-        calls.append("create(\(pointWidth)x\(pointHeight))")
+    func createDisplay(name: String, pointSizes: [HiDPIOption], refreshRate: Double) throws -> CGDirectDisplayID {
+        calls.append("create(\(pointSizes.count))")
         return nextDisplayID
     }
+
+    var onMirror: (() -> Void)?
 
     func mirror(physical: CGDirectDisplayID, onto virtualID: CGDirectDisplayID) throws {
         if let mirrorError { throw mirrorError }
         calls.append("mirror(\(physical)->\(virtualID))")
+        onMirror?()
     }
 
     func unmirror(physical: CGDirectDisplayID) throws {
