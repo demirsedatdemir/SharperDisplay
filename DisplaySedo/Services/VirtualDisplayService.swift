@@ -75,19 +75,10 @@ final class VirtualDisplayService: VirtualDisplayServicing {
     }
 
     func attachOnce(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) -> Bool {
-        configureMirror(slave: virtualID, master: physical) == .success
-    }
-
-    private func configureMirror(slave: CGDirectDisplayID, master: CGDirectDisplayID) -> CGError {
-        var config: CGDisplayConfigRef?
-        let begin = CGBeginDisplayConfiguration(&config)
-        guard begin == .success else { return begin }
-        let configure = CGConfigureDisplayMirrorOfDisplay(config, slave, master)
-        guard configure == .success else {
-            CGCancelDisplayConfiguration(config)
-            return configure
+        let result = DisplayConfiguration.perform { config in
+            CGConfigureDisplayMirrorOfDisplay(config, virtualID, physical)
         }
-        return CGCompleteDisplayConfiguration(config, .permanently)
+        return result == .success
     }
 
     func destroyDisplay(_ id: CGDirectDisplayID) {

@@ -124,24 +124,16 @@ final class BrightnessController: ObservableObject {
         }
     }
 
+    func retryKeyCapture() {
+        guard !keysEnabled else { return }
+        startKeyCapture()
+    }
+
     private func startKeyCapture() {
-        let monitor = MediaKeyMonitor { [weak self] key in
+        let monitor = keyMonitor ?? MediaKeyMonitor { [weak self] key in
             self?.handle(key) ?? false
         }
         keyMonitor = monitor
-        if !monitor.isTrusted {
-            monitor.requestPermission()
-        }
-        keysEnabled = monitor.start()
-        scheduleKeyRetryIfNeeded()
-    }
-
-    func retryKeyCapture() {
-        guard !keysEnabled else { return }
-        guard let monitor = keyMonitor else {
-            startKeyCapture()
-            return
-        }
         if !monitor.isTrusted {
             monitor.requestPermission()
         }
@@ -172,26 +164,28 @@ final class BrightnessController: ObservableObject {
             return false
         }
         let direction = key == .brightnessUp ? 1 : -1
-        if display.isBuiltin {
-            return stepSystemBrightness(direction, on: display)
-        }
-        step(direction, for: display)
-        let level = level(for: display)
+        guard let level = display.isBuiltin
+            ? stepSystemBrightness(direction, on: display)
+            : steppedLevel(direction, for: display)
+        else { return false }
         osd.showBrightness(level, displayName: display.name, on: display.id)
         Self.log.notice("adjusted \(display.name, privacy: .public) to \(BrightnessMath.percentage(level))%")
         return true
     }
 
-    private func stepSystemBrightness(_ direction: Int, on display: DisplayInfo) -> Bool {
+    private func steppedLevel(_ direction: Int, for display: DisplayInfo) -> Double? {
+        step(direction, for: display)
+        return level(for: display)
+    }
+
+    private func stepSystemBrightness(_ direction: Int, on display: DisplayInfo) -> Double? {
         guard systemBrightness.canControl(display.id), let current = systemBrightness.level(of: display.id) else {
             Self.log.notice("system brightness unavailable for builtin, passing key through")
-            return false
+            return nil
         }
         let target = min(max(current + Double(direction) * BrightnessMath.step, 0), 1)
-        guard systemBrightness.setLevel(target, on: display.id) else { return false }
-        osd.showBrightness(target, displayName: display.name, on: display.id)
-        Self.log.notice("adjusted builtin to \(Int((target * 100).rounded()))%")
-        return true
+        guard systemBrightness.setLevel(target, on: display.id) else { return nil }
+        return target
     }
 
     private func displayUnderCursor() -> DisplayInfo? {

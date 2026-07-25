@@ -62,7 +62,8 @@ final class HiDPIController: ObservableObject {
                 try displayService.setMode(mode, on: display.id)
                 activeOptions[display.uuid] = option
                 let method: DisplayPreference.Method = mirrorSessions[display.uuid] != nil ? .virtualMirror : .systemMode
-                store.set(preference(for: option, method: method, original: originals[display.uuid]), for: display.uuid)
+                let preference = DisplayPreference(option: option, method: method, original: originals[display.uuid])
+                store.set(preference, for: display.uuid)
                 lastError = nil
             } catch {
                 lastError = error.localizedDescription
@@ -225,7 +226,7 @@ final class HiDPIController: ObservableObject {
 
     private func resolvedOriginal(on display: DisplayInfo) -> ModeInfo? {
         if let stored = store.preference(for: display.uuid)?.original {
-            let candidate = ModeInfo(pointWidth: stored.pointWidth, pointHeight: stored.pointHeight, pixelWidth: stored.pixelWidth, pixelHeight: stored.pixelHeight, refreshRate: stored.refreshRate, cgMode: nil)
+            let candidate = ModeInfo(stored: stored)
             if let match = displayService.modes(for: display.id).first(where: { $0 == candidate }) {
                 return match
             }
@@ -245,13 +246,5 @@ final class HiDPIController: ObservableObject {
             return
         }
         throw DisplayServiceError.modeUnavailable
-    }
-
-    private func preference(for option: HiDPIOption, method: DisplayPreference.Method, original: ModeInfo?) -> DisplayPreference {
-        var preference = DisplayPreference(method: method, pointWidth: option.pointWidth, pointHeight: option.pointHeight)
-        preference.original = original.map {
-            DisplayPreference.OriginalMode(pointWidth: $0.pointWidth, pointHeight: $0.pointHeight, pixelWidth: $0.pixelWidth, pixelHeight: $0.pixelHeight, refreshRate: $0.refreshRate)
-        }
-        return preference
     }
 }

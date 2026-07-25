@@ -46,6 +46,22 @@ final class BrightnessService: BrightnessServicing {
     }
 }
 
+private enum DDC {
+    static let chipAddress: UInt32 = 0x37
+    static let dataAddress: UInt32 = 0x51
+    static let sourceAddress: UInt8 = 0x51
+    static let destinationAddress: UInt8 = 0x6E
+    static let brightnessCode: UInt8 = 0x10
+    static let setLength: UInt8 = 0x84
+    static let setOpcode: UInt8 = 0x03
+    static let getLength: UInt8 = 0x82
+    static let getOpcode: UInt8 = 0x01
+    static let replyOpcode: UInt8 = 0x02
+    static let replyDelay: UInt32 = 40_000
+    static let replyLength = 12
+    static let edidIdentityRange = 8..<16
+}
+
 private final class HardwareBrightness {
     private var services: [CGDirectDisplayID: IOAVService] = [:]
     private var maxima: [CGDirectDisplayID: UInt16] = [:]
@@ -57,7 +73,7 @@ private final class HardwareBrightness {
             unsupported.insert(displayID)
             return false
         }
-        guard let reading = read(vcp: 0x10, from: service) else {
+        guard let reading = read(vcp: DDC.brightnessCode, from: service) else {
             unsupported.insert(displayID)
             return false
         }
@@ -69,7 +85,7 @@ private final class HardwareBrightness {
         guard let service = service(for: displayID) else { return false }
         let maxValue = maxima[displayID] ?? 100
         let target = UInt16((Double(maxValue) * BrightnessMath.clamp(level)).rounded())
-        return write(vcp: 0x10, value: target, to: service)
+        return write(vcp: DDC.brightnessCode, value: target, to: service)
     }
 
     private func service(for displayID: CGDirectDisplayID) -> IOAVService? {
@@ -81,8 +97,9 @@ private final class HardwareBrightness {
     }
 
     private static func matches(edid: [UInt8], serviceEDID: [UInt8]) -> Bool {
-        guard edid.count >= 16, serviceEDID.count >= 16 else { return false }
-        return Array(edid[8..<16]) == Array(serviceEDID[8..<16])
+        let range = DDC.edidIdentityRange
+        guard edid.count >= range.upperBound, serviceEDID.count >= range.upperBound else { return false }
+        return Array(edid[range]) == Array(serviceEDID[range])
     }
 
     private static func edid(for displayID: CGDirectDisplayID) -> [UInt8]? {
@@ -124,29 +141,27 @@ private final class HardwareBrightness {
     }
 
     private func write(vcp: UInt8, value: UInt16, to service: IOAVService) -> Bool {
-        var packet: [UInt8] = [0x84, 0x03, vcp, UInt8(value >> 8), UInt8(value & 0xFF)]
-        var checksum: UInt8 = 0x6E ^ 0x51
-        for byte in packet { checksum ^= byte }
-        packet.append(checksum)
-        return IOAVServiceWriteI2C(service, 0x37, 0x51, &packet, UInt32(packet.count)) == KERN_SUCCESS
+        let payload: [UInt8] = [DDC.setLength, DDC.setOpcode, vcp, UInt8(value >> 8), UInt8(value & 0xFF)]
+        return send(payload, checksumSeed: DDC.destinationAddress ^ DDC.sourceAddress, to: service)
     }
 
     private func read(vcp: UInt8, from service: IOAVService) -> (current: UInt16, maxValue: UInt16)? {
-        var request: [UInt8] = [0x82, 0x01, vcp]
-        var checksum: UInt8 = 0x6E
-        for byte in request { checksum ^= byte }
-        request.append(checksum)
-        guard IOAVServiceWriteI2C(service, 0x37, 0x51, &request, UInt32(request.count)) == KERN_SUCCESS else {
-            return nil
-        }
-        usleep(40000)
-        var reply = [UInt8](repeating: 0, count: 12)
-        guard IOAVServiceReadI2C(service, 0x37, 0x51, &reply, UInt32(reply.count)) == KERN_SUCCESS,
-              reply[2] == 0x02, reply[4] == vcp
+        let payload: [UInt8] = [DDC.getLength, DDC.getOpcode, vcp]
+        guard send(payload, checksumSeed: DDC.destinationAddress, to: service) else { return nil }
+        usleep(DDC.replyDelay)
+        var reply = [UInt8](repeating: 0, count: DDC.replyLength)
+        guard IOAVServiceReadI2C(service, DDC.chipAddress, DDC.dataAddress, &reply, UInt32(reply.count)) == KERN_SUCCESS,
+              reply[2] == DDC.replyOpcode, reply[4] == vcp
         else { return nil }
         let maxValue = UInt16(reply[6]) << 8 | UInt16(reply[7])
         let current = UInt16(reply[8]) << 8 | UInt16(reply[9])
         guard maxValue > 0 else { return nil }
         return (current, maxValue)
+    }
+
+    private func send(_ payload: [UInt8], checksumSeed: UInt8, to service: IOAVService) -> Bool {
+        var packet = payload
+        packet.append(payload.reduce(checksumSeed, ^))
+        return IOAVServiceWriteI2C(service, DDC.chipAddress, DDC.dataAddress, &packet, UInt32(packet.count)) == KERN_SUCCESS
     }
 }

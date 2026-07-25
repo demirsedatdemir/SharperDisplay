@@ -29,10 +29,7 @@ final class DisplayService: DisplayServicing {
     static let virtualVendorID: UInt32 = 0x5344
 
     func activeDisplays() -> [DisplayInfo] {
-        var count: UInt32 = 0
-        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
-        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return [] }
-        return ids.prefix(Int(count)).map { id in
+        DisplayConfiguration.onlineDisplayIDs().map { id in
             let panel = ModeSelection.nativePanelSize(in: modes(for: id))
             return DisplayInfo(
                 id: id,
@@ -58,36 +55,19 @@ final class DisplayService: DisplayServicing {
 
     func setMode(_ mode: ModeInfo, on displayID: CGDirectDisplayID) throws {
         guard let cgMode = mode.cgMode else { throw DisplayServiceError.modeUnavailable }
-        var config: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&config) == .success else {
-            throw DisplayServiceError.configurationFailed
+        let result = DisplayConfiguration.perform { config in
+            CGConfigureDisplayWithDisplayMode(config, displayID, cgMode, nil)
         }
-        guard CGConfigureDisplayWithDisplayMode(config, displayID, cgMode, nil) == .success else {
-            CGCancelDisplayConfiguration(config)
-            throw DisplayServiceError.configurationFailed
-        }
-        guard CGCompleteDisplayConfiguration(config, .permanently) == .success else {
-            throw DisplayServiceError.configurationFailed
-        }
+        guard result == .success else { throw DisplayServiceError.configurationFailed }
     }
 
     func displayOrigins() -> [CGDirectDisplayID: CGPoint] {
-        var count: UInt32 = 0
-        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
-        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return [:] }
-        var origins: [CGDirectDisplayID: CGPoint] = [:]
-        for id in ids.prefix(Int(count)) {
-            origins[id] = CGDisplayBounds(id).origin
-        }
-        return origins
+        displayFrames().mapValues(\.origin)
     }
 
     func displayFrames() -> [CGDirectDisplayID: CGRect] {
-        var count: UInt32 = 0
-        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
-        guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return [:] }
         var frames: [CGDirectDisplayID: CGRect] = [:]
-        for id in ids.prefix(Int(count)) {
+        for id in DisplayConfiguration.onlineDisplayIDs() {
             frames[id] = CGDisplayBounds(id)
         }
         return frames
@@ -95,19 +75,14 @@ final class DisplayService: DisplayServicing {
 
     func setOrigins(_ origins: [CGDirectDisplayID: CGPoint]) throws {
         guard !origins.isEmpty else { return }
-        var config: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&config) == .success else {
-            throw DisplayServiceError.configurationFailed
-        }
-        for (id, origin) in origins {
-            guard CGConfigureDisplayOrigin(config, id, Int32(origin.x), Int32(origin.y)) == .success else {
-                CGCancelDisplayConfiguration(config)
-                throw DisplayServiceError.configurationFailed
+        let result = DisplayConfiguration.perform { config in
+            for (id, origin) in origins {
+                let error = CGConfigureDisplayOrigin(config, id, Int32(origin.x), Int32(origin.y))
+                guard error == .success else { return error }
             }
+            return .success
         }
-        guard CGCompleteDisplayConfiguration(config, .permanently) == .success else {
-            throw DisplayServiceError.configurationFailed
-        }
+        guard result == .success else { throw DisplayServiceError.configurationFailed }
     }
 
     private static func uuid(for id: CGDirectDisplayID) -> String {
