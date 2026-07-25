@@ -18,9 +18,13 @@ struct MenuBarView: View {
             if !brightness.keysEnabled, !controller.displays.isEmpty {
                 Button {
                     brightness.retryKeyCapture()
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                        NSWorkspace.shared.open(url)
+                    }
                 } label: {
-                    Label("Parlaklık tuşları için erişilebilirlik izni ver", systemImage: "lock.shield")
+                    Label("Parlaklık tuşları için erişilebilirlik izni gerekli — ayarları aç", systemImage: "lock.shield")
                         .font(.caption)
+                        .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.orange)
