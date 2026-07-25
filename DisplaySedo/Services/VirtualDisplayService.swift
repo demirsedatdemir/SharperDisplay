@@ -35,7 +35,18 @@ final class VirtualDisplayService: VirtualDisplayServicing {
 
     func createDisplay(name: String, pointWidth: Int, pointHeight: Int, refreshRate: Double) throws -> CGDirectDisplayID {
         guard isAvailable else { throw VirtualDisplayError.unavailable }
-        serialCounter += 1
+        for attempt in 0..<3 {
+            if attempt > 0 { usleep(300_000) }
+            serialCounter += 1
+            if let display = buildDisplay(name: name, pointWidth: pointWidth, pointHeight: pointHeight, refreshRate: refreshRate, serial: serialCounter) {
+                retainedDisplays[display.displayID] = display
+                return display.displayID
+            }
+        }
+        throw VirtualDisplayError.creationFailed
+    }
+
+    private func buildDisplay(name: String, pointWidth: Int, pointHeight: Int, refreshRate: Double, serial: UInt) -> CGVirtualDisplay? {
         let descriptor = CGVirtualDisplayDescriptor()
         descriptor.name = name
         descriptor.queue = DispatchQueue.main
@@ -48,39 +59,44 @@ final class VirtualDisplayService: VirtualDisplayServicing {
         descriptor.bluePrimary = CGPoint(x: 0.1494, y: 0.0615)
         descriptor.vendorID = UInt(DisplayService.virtualVendorID)
         descriptor.productID = UInt(pointWidth)
-        descriptor.serialNum = serialCounter
-        guard let display = CGVirtualDisplay(descriptor: descriptor) else { throw VirtualDisplayError.creationFailed }
+        descriptor.serialNum = serial
+        guard let display = CGVirtualDisplay(descriptor: descriptor) else { return nil }
         let settings = CGVirtualDisplaySettings()
         settings.hiDPI = 1
         guard let mode = CGVirtualDisplayMode(width: UInt(pointWidth * 2), height: UInt(pointHeight * 2), refreshRate: refreshRate) else {
-            throw VirtualDisplayError.creationFailed
+            return nil
         }
         settings.modes = [mode]
-        guard display.apply(settings) else { throw VirtualDisplayError.creationFailed }
-        retainedDisplays[display.displayID] = display
-        return display.displayID
+        guard display.apply(settings) else { return nil }
+        return display
     }
 
     func mirror(physical: CGDirectDisplayID, onto virtualID: CGDirectDisplayID) throws {
-        try configureMirror(physical: physical, target: virtualID)
+        for attempt in 0..<4 {
+            if attempt > 0 { usleep(500_000) }
+            if configureMirror(physical: physical, target: virtualID) == .success {
+                return
+            }
+        }
+        throw VirtualDisplayError.mirrorFailed
     }
 
     func unmirror(physical: CGDirectDisplayID) throws {
-        try configureMirror(physical: physical, target: kCGNullDirectDisplay)
+        guard configureMirror(physical: physical, target: kCGNullDirectDisplay) == .success else {
+            throw VirtualDisplayError.mirrorFailed
+        }
     }
 
-    private func configureMirror(physical: CGDirectDisplayID, target: CGDirectDisplayID) throws {
+    private func configureMirror(physical: CGDirectDisplayID, target: CGDirectDisplayID) -> CGError {
         var config: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&config) == .success else {
-            throw VirtualDisplayError.mirrorFailed
-        }
-        guard CGConfigureDisplayMirrorOfDisplay(config, physical, target) == .success else {
+        let begin = CGBeginDisplayConfiguration(&config)
+        guard begin == .success else { return begin }
+        let configure = CGConfigureDisplayMirrorOfDisplay(config, physical, target)
+        guard configure == .success else {
             CGCancelDisplayConfiguration(config)
-            throw VirtualDisplayError.mirrorFailed
+            return configure
         }
-        guard CGCompleteDisplayConfiguration(config, .permanently) == .success else {
-            throw VirtualDisplayError.mirrorFailed
-        }
+        return CGCompleteDisplayConfiguration(config, .permanently)
     }
 
     func destroyDisplay(_ id: CGDirectDisplayID) {
