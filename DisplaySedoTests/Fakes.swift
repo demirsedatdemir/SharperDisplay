@@ -6,6 +6,7 @@ final class FakeDisplayService: DisplayServicing {
     var modesByDisplay: [CGDirectDisplayID: [ModeInfo]] = [:]
     var currentByDisplay: [CGDirectDisplayID: ModeInfo] = [:]
     var setModeError: Error?
+    var failModes: [ModeInfo] = []
     private(set) var setModes: [(mode: ModeInfo, display: CGDirectDisplayID)] = []
 
     func activeDisplays() -> [DisplayInfo] { displays }
@@ -16,6 +17,7 @@ final class FakeDisplayService: DisplayServicing {
 
     func setMode(_ mode: ModeInfo, on displayID: CGDirectDisplayID) throws {
         if let setModeError { throw setModeError }
+        if failModes.contains(mode) { throw DisplayServiceError.modeUnavailable }
         setModes.append((mode, displayID))
         currentByDisplay[displayID] = mode
     }

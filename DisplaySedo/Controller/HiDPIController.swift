@@ -15,6 +15,7 @@ final class HiDPIController: ObservableObject {
 
     private var activeStates: [String: ActiveState] = [:]
     private var screenObserver: NSObjectProtocol?
+    private var terminationObserver: NSObjectProtocol?
     private let displayService: DisplayServicing
     private let virtualService: VirtualDisplayServicing
     private let store: PreferenceStore
@@ -76,26 +77,49 @@ final class HiDPIController: ObservableObject {
 
     func revert(_ display: DisplayInfo) {
         guard let state = activeStates[display.uuid] else { return }
+        teardown(state, on: display)
+        activeStates[display.uuid] = nil
+        activeOptions[display.uuid] = nil
+        store.set(nil, for: display.uuid)
+    }
+
+    func handleTermination() {
+        for (uuid, state) in activeStates {
+            guard let display = displays.first(where: { $0.uuid == uuid }) else { continue }
+            teardown(state, on: display)
+        }
+        activeStates = [:]
+        activeOptions = [:]
+    }
+
+    private func teardown(_ state: ActiveState, on display: DisplayInfo) {
         do {
             switch state {
             case .systemMode(let original):
-                if let original {
-                    try displayService.setMode(original, on: display.id)
-                }
+                try restoreMode(original, on: display)
             case .virtualMirror(let virtualID, let original):
                 defer { virtualService.destroyDisplay(virtualID) }
                 try virtualService.unmirror(physical: display.id)
-                if let original {
-                    try displayService.setMode(original, on: display.id)
-                }
+                try restoreMode(original, on: display)
             }
             lastError = nil
         } catch {
             lastError = error.localizedDescription
         }
-        activeStates[display.uuid] = nil
-        activeOptions[display.uuid] = nil
-        store.set(nil, for: display.uuid)
+    }
+
+    private func restoreMode(_ original: ModeInfo?, on display: DisplayInfo) throws {
+        guard let original else { return }
+        if (try? displayService.setMode(original, on: display.id)) != nil { return }
+        let live = displayService.modes(for: display.id)
+        if let match = live.first(where: { $0 == original }), (try? displayService.setMode(match, on: display.id)) != nil {
+            return
+        }
+        if let native = ModeSelection.nativeScanoutMode(in: live) {
+            try displayService.setMode(native, on: display.id)
+            return
+        }
+        throw DisplayServiceError.modeUnavailable
     }
 
     func start() {
@@ -108,6 +132,15 @@ final class HiDPIController: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in
                 self?.handleDisplaysChanged()
+            }
+        }
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleTermination()
             }
         }
     }
