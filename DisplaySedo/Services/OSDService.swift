@@ -13,9 +13,9 @@ final class OSDService: OSDPresenting {
     private var hideTask: Task<Void, Never>?
     private let visibleSeconds: Double = 1.2
     private let fadeSeconds: Double = 0.3
-    private let size = CGSize(width: 280, height: 62)
-    private let edgeInset: CGFloat = 16
-    private let menuBarGap: CGFloat = 8
+    private let size = BrightnessOSDView.size
+    private let edgeInset: CGFloat = 17
+    private let menuBarGap: CGFloat = 10
 
     func showBrightness(_ level: Double, displayName: String, on displayID: CGDirectDisplayID) {
         guard let screen = screen(for: displayID) else { return }
