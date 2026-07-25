@@ -56,11 +56,11 @@ struct DisplayPanelSection: View {
                 Text(display.name)
                     .fontWeight(.semibold)
                 Spacer()
-                if controller.activeOptions[display.uuid] != nil {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(.blue)
-                        .help("HiDPI etkin")
-                }
+                Toggle("HiDPI", isOn: hiDPIBinding)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .labelsHidden()
+                    .help("HiDPI aç/kapat")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
@@ -90,19 +90,25 @@ struct DisplayPanelSection: View {
                 .padding(.horizontal, 4)
             }
 
-            if controller.activeOptions[display.uuid] != nil {
-                Button {
-                    controller.revert(display)
-                } label: {
-                    Label("Varsayılana Dön", systemImage: "arrow.uturn.backward")
-                        .frame(maxWidth: .infinity)
-                }
-                .controlSize(.small)
-            }
         }
         .onAppear { syncSlider() }
         .onChange(of: controller.activeOptions[display.uuid]) { syncSlider() }
         .onChange(of: controller.displays) { syncSlider() }
+    }
+
+    private var hiDPIBinding: Binding<Bool> {
+        Binding(
+            get: { controller.activeOptions[display.uuid] != nil },
+            set: { enabled in
+                if enabled {
+                    if let option = selectedOption() ?? controller.currentPointSize(for: display) {
+                        controller.apply(option, to: display)
+                    }
+                } else {
+                    controller.revert(display)
+                }
+            }
+        )
     }
 
     private var resolutionLabel: String {
