@@ -1,6 +1,10 @@
 import CoreGraphics
 
 enum CursorRouting {
+    static func cgPoint(fromCocoa point: CGPoint, mainDisplayHeight: CGFloat) -> CGPoint {
+        CGPoint(x: point.x, y: mainDisplayHeight - point.y)
+    }
+
     static func display(at point: CGPoint, in frames: [CGDirectDisplayID: CGRect]) -> CGDirectDisplayID? {
         if let hit = frames.first(where: { $0.value.contains(point) })?.key {
             return hit

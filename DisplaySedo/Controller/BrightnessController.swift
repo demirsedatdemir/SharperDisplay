@@ -116,15 +116,25 @@ final class BrightnessController: ObservableObject {
     }
 
     private func displayUnderCursor() -> DisplayInfo? {
+        let cursor = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { NSMouseInRect(cursor, $0.frame, false) }),
+           let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+           let match = resolve(displayID: number) {
+            return match
+        }
         let frames = displayService.displayFrames()
-        let cursor = flippedCursorLocation(in: frames)
-        guard let id = CursorRouting.display(at: cursor, in: frames) else { return nil }
-        return displays.first { $0.id == id }
+        let mainHeight = frames[CGMainDisplayID()]?.height ?? 0
+        let converted = CursorRouting.cgPoint(fromCocoa: cursor, mainDisplayHeight: mainHeight)
+        guard let id = CursorRouting.display(at: converted, in: frames) else { return nil }
+        return resolve(displayID: id)
     }
 
-    private func flippedCursorLocation(in frames: [CGDirectDisplayID: CGRect]) -> CGPoint {
-        let location = NSEvent.mouseLocation
-        let maxY = frames.values.map(\.maxY).max() ?? 0
-        return CGPoint(x: location.x, y: maxY - location.y)
+    private func resolve(displayID: CGDirectDisplayID) -> DisplayInfo? {
+        if let direct = displays.first(where: { $0.id == displayID }) {
+            return direct
+        }
+        let master = CGDisplayMirrorsDisplay(displayID)
+        guard master != kCGNullDirectDisplay else { return nil }
+        return displays.first { $0.id == master }
     }
 }

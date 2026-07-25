@@ -54,4 +54,16 @@ final class CursorRoutingTests: XCTestCase {
     func testEmptyFramesReturnsNil() {
         XCTAssertNil(CursorRouting.display(at: .zero, in: [:]))
     }
+
+    func testCursorOnExternalConvertsToExternal() {
+        let frames: [CGDirectDisplayID: CGRect] = [2: external, 1: builtin]
+        let converted = CursorRouting.cgPoint(fromCocoa: CGPoint(x: 100, y: 100), mainDisplayHeight: external.height)
+        XCTAssertEqual(CursorRouting.display(at: converted, in: frames), 2)
+    }
+
+    func testCursorOnBuiltinBelowMainConvertsToBuiltin() {
+        let frames: [CGDirectDisplayID: CGRect] = [2: external, 1: builtin]
+        let converted = CursorRouting.cgPoint(fromCocoa: CGPoint(x: 700, y: -500), mainDisplayHeight: external.height)
+        XCTAssertEqual(CursorRouting.display(at: converted, in: frames), 1)
+    }
 }
