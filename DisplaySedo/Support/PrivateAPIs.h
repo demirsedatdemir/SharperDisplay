@@ -52,4 +52,10 @@ extern int DisplayServicesGetBrightness(CGDirectDisplayID display, float *bright
 extern int DisplayServicesSetBrightness(CGDirectDisplayID display, float brightness);
 extern int DisplayServicesCanChangeBrightness(CGDirectDisplayID display);
 
+@interface OSDManager : NSObject
++ (id)sharedManager;
+- (void)showImage:(long long)img onDisplayID:(CGDirectDisplayID)display priority:(unsigned int)priority msecUntilFade:(unsigned int)msec;
+- (void)showImage:(long long)img onDisplayID:(CGDirectDisplayID)display priority:(unsigned int)priority msecUntilFade:(unsigned int)msec filledChiclets:(unsigned int)filled totalChiclets:(unsigned int)total locked:(BOOL)locked;
+@end
+
 #endif

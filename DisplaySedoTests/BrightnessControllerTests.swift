@@ -29,6 +29,14 @@ final class FakeKeyRemap: KeyRemapping {
     func remove() -> Bool { removals += 1; return true }
 }
 
+final class FakeOSD: OSDPresenting {
+    private(set) var shown: [(level: Double, display: CGDirectDisplayID)] = []
+
+    func showBrightness(_ level: Double, on displayID: CGDirectDisplayID) {
+        shown.append((level, displayID))
+    }
+}
+
 final class FakeBrightnessService: BrightnessServicing {
     var backendByDisplay: [CGDirectDisplayID: BrightnessBackend] = [:]
     var applied: [(level: Double, display: CGDirectDisplayID)] = []
@@ -53,6 +61,7 @@ final class BrightnessControllerTests: XCTestCase {
     private var brightnessService: FakeBrightnessService!
     private var systemBrightness: FakeSystemBrightness!
     private var keyRemap: FakeKeyRemap!
+    private var osd: FakeOSD!
     private var store: PreferenceStore!
     private var controller: BrightnessController!
     private var cursorDisplay: CGDirectDisplayID? = 2
@@ -73,12 +82,14 @@ final class BrightnessControllerTests: XCTestCase {
         ]
         systemBrightness = FakeSystemBrightness()
         keyRemap = FakeKeyRemap()
+        osd = FakeOSD()
         cursorDisplay = 2
         controller = BrightnessController(
             displayService: displayService,
             brightnessService: brightnessService,
             systemBrightness: systemBrightness,
             keyRemap: keyRemap,
+            osd: osd,
             store: store,
             cursorDisplayResolver: { [weak self] in self?.cursorDisplay }
         )
@@ -151,6 +162,29 @@ final class BrightnessControllerTests: XCTestCase {
     func testMirroredVirtualDisplayResolvesToPhysical() {
         cursorDisplay = 999
         XCTAssertFalse(controller.handle(.brightnessUp))
+    }
+
+    func testExternalKeyShowsOSDOnThatDisplay() {
+        cursorDisplay = 2
+        controller.setLevel(1.0, for: external)
+        _ = controller.handle(.brightnessDown)
+        XCTAssertEqual(osd.shown.last?.display, 2)
+        XCTAssertEqual(osd.shown.last?.level ?? 0, 1.0 - 1.0 / 16.0, accuracy: 0.0001)
+    }
+
+    func testBuiltinKeyShowsOSDOnBuiltin() {
+        cursorDisplay = 1
+        systemBrightness.controllable = [1]
+        systemBrightness.levels[1] = 0.5
+        _ = controller.handle(.brightnessUp)
+        XCTAssertEqual(osd.shown.last?.display, 1)
+        XCTAssertEqual(osd.shown.last?.level ?? 0, 0.5 + 1.0 / 16.0, accuracy: 0.0001)
+    }
+
+    func testNoOSDWhenKeyPassesThrough() {
+        cursorDisplay = 1
+        _ = controller.handle(.brightnessUp)
+        XCTAssertTrue(osd.shown.isEmpty)
     }
 
     func testDisablingTakeoverRemovesRemap() {

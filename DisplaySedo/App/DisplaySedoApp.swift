@@ -18,6 +18,7 @@ struct DisplaySedoApp: App {
             brightnessService: BrightnessService(),
             systemBrightness: SystemBrightness(),
             keyRemap: KeyRemapService(),
+            osd: OSDService(),
             store: store
         )
         controller.start()

@@ -16,6 +16,7 @@ final class BrightnessController: ObservableObject {
     private let brightnessService: BrightnessServicing
     private let systemBrightness: SystemBrightnessControlling
     private let keyRemap: KeyRemapping
+    private let osd: OSDPresenting
     private let store: PreferenceStore
     private let cursorDisplayResolver: (() -> CGDirectDisplayID?)?
     private var keyMonitor: MediaKeyMonitor?
@@ -28,6 +29,7 @@ final class BrightnessController: ObservableObject {
         brightnessService: BrightnessServicing,
         systemBrightness: SystemBrightnessControlling,
         keyRemap: KeyRemapping,
+        osd: OSDPresenting,
         store: PreferenceStore,
         cursorDisplayResolver: (() -> CGDirectDisplayID?)? = nil
     ) {
@@ -35,6 +37,7 @@ final class BrightnessController: ObservableObject {
         self.brightnessService = brightnessService
         self.systemBrightness = systemBrightness
         self.keyRemap = keyRemap
+        self.osd = osd
         self.store = store
         self.cursorDisplayResolver = cursorDisplayResolver
     }
@@ -173,7 +176,9 @@ final class BrightnessController: ObservableObject {
             return stepSystemBrightness(direction, on: display)
         }
         step(direction, for: display)
-        Self.log.notice("adjusted \(display.name, privacy: .public) to \(BrightnessMath.percentage(self.level(for: display)))%")
+        let level = level(for: display)
+        osd.showBrightness(level, on: display.id)
+        Self.log.notice("adjusted \(display.name, privacy: .public) to \(BrightnessMath.percentage(level))%")
         return true
     }
 
@@ -184,6 +189,7 @@ final class BrightnessController: ObservableObject {
         }
         let target = min(max(current + Double(direction) * BrightnessMath.step, 0), 1)
         guard systemBrightness.setLevel(target, on: display.id) else { return false }
+        osd.showBrightness(target, on: display.id)
         Self.log.notice("adjusted builtin to \(Int((target * 100).rounded()))%")
         return true
     }
