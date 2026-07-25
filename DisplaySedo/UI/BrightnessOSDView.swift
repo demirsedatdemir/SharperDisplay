@@ -6,25 +6,25 @@ struct BrightnessOSDView: View {
     var drawsBackground = false
 
     static let size = CGSize(width: 296, height: 63)
-    static let cornerRadius: CGFloat = 18
-    private let ticks = 16
+    static let cornerRadius: CGFloat = 20
+    private let ticks = 32
     private let trackHeight: CGFloat = 6
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(displayName)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(label)
                 .lineLimit(1)
             HStack(spacing: 10) {
                 Image(systemName: "sun.min.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                    .frame(width: 16)
+                    .font(.system(size: 13))
+                    .foregroundStyle(label)
+                    .frame(width: 15)
                 track
                 Image(systemName: "sun.max.fill")
                     .font(.system(size: 16))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(label)
                     .frame(width: 20)
             }
         }
@@ -42,22 +42,25 @@ struct BrightnessOSDView: View {
     private var track: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.primary.opacity(0.16))
                 HStack(spacing: 0) {
                     ForEach(0..<ticks, id: \.self) { _ in
                         Circle()
-                            .fill(Color.primary.opacity(0.32))
+                            .fill(label.opacity(0.4))
                             .frame(width: 1.5, height: 1.5)
                             .frame(maxWidth: .infinity)
                     }
                 }
                 Capsule()
-                    .fill(Color.primary)
+                    .fill(label)
                     .frame(width: max(trackHeight, proxy.size.width * clampedLevel))
             }
+            .frame(height: proxy.size.height, alignment: .center)
         }
         .frame(height: trackHeight)
+    }
+
+    private var label: Color {
+        Color(nsColor: .labelColor)
     }
 
     private var clampedLevel: Double {
