@@ -10,6 +10,7 @@ protocol OSDPresenting {
 @MainActor
 final class OSDService: OSDPresenting {
     private var panel: NSPanel?
+    private var hostingView: NSHostingView<BrightnessOSDView>?
     private var hideTask: Task<Void, Never>?
     private let visibleSeconds: Double = 1.2
     private let fadeSeconds: Double = 0.3
@@ -21,22 +22,21 @@ final class OSDService: OSDPresenting {
         guard let screen = screen(for: displayID) else { return }
         let panel = panel ?? makePanel()
         self.panel = panel
-        panel.contentView = makeContentView(level: level, displayName: displayName)
+        panel.appearance = NSApp.effectiveAppearance
+        hostingView?.rootView = BrightnessOSDView(
+            level: level,
+            displayName: displayName,
+            drawsBackground: !usesSystemGlass
+        )
         panel.setFrame(frame(on: screen), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
         scheduleHide()
     }
 
-    private func makeContentView(level: Double, displayName: String) -> NSView {
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView(frame: CGRect(origin: .zero, size: size))
-            glass.cornerRadius = BrightnessOSDView.cornerRadius
-            glass.style = .regular
-            glass.contentView = NSHostingView(rootView: BrightnessOSDView(level: level, displayName: displayName))
-            return glass
-        }
-        return NSHostingView(rootView: BrightnessOSDView(level: level, displayName: displayName, drawsBackground: true))
+    private var usesSystemGlass: Bool {
+        if #available(macOS 26.0, *) { return true }
+        return false
     }
 
     private func makePanel() -> NSPanel {
@@ -53,6 +53,23 @@ final class OSDService: OSDPresenting {
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         panel.isFloatingPanel = true
+        panel.appearance = NSApp.effectiveAppearance
+
+        let hosting = NSHostingView(
+            rootView: BrightnessOSDView(level: 1, displayName: "", drawsBackground: !usesSystemGlass)
+        )
+        hosting.frame = CGRect(origin: .zero, size: size)
+        hostingView = hosting
+
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView(frame: CGRect(origin: .zero, size: size))
+            glass.cornerRadius = BrightnessOSDView.cornerRadius
+            glass.style = .regular
+            glass.contentView = hosting
+            panel.contentView = glass
+        } else {
+            panel.contentView = hosting
+        }
         return panel
     }
 

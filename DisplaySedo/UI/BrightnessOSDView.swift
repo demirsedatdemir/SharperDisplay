@@ -40,23 +40,27 @@ struct BrightnessOSDView: View {
     }
 
     private var track: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                HStack(spacing: 0) {
-                    ForEach(0..<ticks, id: \.self) { _ in
-                        Circle()
-                            .fill(label.opacity(0.4))
-                            .frame(width: 1.5, height: 1.5)
-                            .frame(maxWidth: .infinity)
-                    }
+        VStack(spacing: 3) {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(label.opacity(0.09))
+                    Capsule()
+                        .fill(label)
+                        .frame(width: max(trackHeight, proxy.size.width * clampedLevel))
                 }
-                Capsule()
-                    .fill(label)
-                    .frame(width: max(trackHeight, proxy.size.width * clampedLevel))
             }
-            .frame(height: proxy.size.height, alignment: .center)
+            .frame(height: trackHeight)
+            HStack(spacing: 0) {
+                ForEach(0..<ticks, id: \.self) { _ in
+                    Circle()
+                        .fill(label.opacity(0.35))
+                        .frame(width: 1.5, height: 1.5)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 2)
         }
-        .frame(height: trackHeight)
     }
 
     private var label: Color {
