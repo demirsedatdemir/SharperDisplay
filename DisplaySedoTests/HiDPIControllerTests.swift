@@ -34,10 +34,22 @@ final class HiDPIControllerTests: XCTestCase {
         XCTAssertEqual(store.preference(for: "uuid-1")?.method, .systemMode)
     }
 
+    private var unlocked1080: ModeInfo {
+        ModeInfo(pointWidth: 1920, pointHeight: 1080, pixelWidth: 3840, pixelHeight: 2160, refreshRate: 75, cgMode: nil)
+    }
+
     func testApplyFallsBackToVirtualMirror() {
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
         controller.apply(option, to: panel)
         XCTAssertEqual(virtualService.calls, ["create(5)", "mirror(1->900)"])
         XCTAssertEqual(store.preference(for: "uuid-1")?.method, .virtualMirror)
+    }
+
+    func testApplyReportsErrorWhenUnlockYieldsNoMatchingMode() {
+        controller.apply(option, to: panel)
+        XCTAssertEqual(virtualService.calls, ["create(5)", "mirror(1->900)"])
+        XCTAssertNotNil(controller.lastError)
+        XCTAssertNil(controller.activeOptions["uuid-1"])
     }
 
     func testMirrorFailureDestroysCreatedDisplayAndReportsError() {
@@ -77,11 +89,25 @@ final class HiDPIControllerTests: XCTestCase {
         XCTAssertEqual(displayService.setOriginsCalls.first, [900: .zero, 7: CGPoint(x: 651, y: 1440)])
     }
 
-    func testRevertRestoresCapturedOrigins() {
+    func testTerminationRestoresCapturedOrigins() {
         displayService.origins = [1: .zero, 7: CGPoint(x: 651, y: 1440)]
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
+        controller.refresh()
         controller.apply(option, to: panel)
-        controller.revert(panel)
+        controller.handleTermination()
         XCTAssertEqual(displayService.setOriginsCalls.last, [1: .zero, 7: CGPoint(x: 651, y: 1440)])
+    }
+
+    func testToggleOnOffOnReusesMirrorWithoutRebuild() {
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
+        displayService.currentByDisplay[1] = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 75, cgMode: nil)
+        controller.apply(option, to: panel)
+        let callsAfterEngage = virtualService.calls
+        controller.revert(panel)
+        controller.apply(option, to: panel)
+        XCTAssertEqual(virtualService.calls, callsAfterEngage)
+        XCTAssertEqual(displayService.setModes.last?.mode, unlocked1080)
+        XCTAssertEqual(controller.activeOptions["uuid-1"], option)
     }
 
     func testRevertSystemModeRestoresOriginalMode() {
@@ -95,11 +121,14 @@ final class HiDPIControllerTests: XCTestCase {
         XCTAssertNil(store.preference(for: "uuid-1"))
     }
 
-    func testRevertVirtualMirrorUnmirrorsThenDestroys() {
+    func testRevertKeepsMirrorAlive() {
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
         controller.apply(option, to: panel)
+        let callsAfterEngage = virtualService.calls
         controller.revert(panel)
-        XCTAssertEqual(Array(virtualService.calls.suffix(2)), ["unmirror(1)", "destroy(900)"])
+        XCTAssertEqual(virtualService.calls, callsAfterEngage)
         XCTAssertNil(store.preference(for: "uuid-1"))
+        XCTAssertNil(controller.activeOptions["uuid-1"])
     }
 
     func testOptionsMergeSystemModesAndCandidates() {
@@ -112,12 +141,11 @@ final class HiDPIControllerTests: XCTestCase {
 
     func testRevertVirtualMirrorRestoresOriginalMode() {
         let hidpiCurrent = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 5120, pixelHeight: 2880, refreshRate: 75, cgMode: nil)
-        let native75 = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 75, cgMode: nil)
-        displayService.modesByDisplay[1] = [hidpiCurrent, native75]
+        displayService.modesByDisplay[1] = [hidpiCurrent]
         displayService.currentByDisplay[1] = hidpiCurrent
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [hidpiCurrent, self.unlocked1080] }
         controller.apply(option, to: panel)
         controller.revert(panel)
-        XCTAssertEqual(Array(virtualService.calls.suffix(2)), ["unmirror(1)", "destroy(900)"])
         XCTAssertEqual(displayService.setModes.last?.mode, hidpiCurrent)
     }
 
@@ -125,6 +153,7 @@ final class HiDPIControllerTests: XCTestCase {
         let hidpiCurrent = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 5120, pixelHeight: 2880, refreshRate: 75, cgMode: nil)
         displayService.modesByDisplay[1] = [hidpiCurrent]
         displayService.currentByDisplay[1] = hidpiCurrent
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [hidpiCurrent, self.unlocked1080] }
         controller.apply(option, to: panel)
         XCTAssertEqual(store.preference(for: "uuid-1")?.original?.pixelWidth, 5120)
     }
@@ -134,6 +163,7 @@ final class HiDPIControllerTests: XCTestCase {
         let native75 = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 75, cgMode: nil)
         displayService.modesByDisplay[1] = [hidpiCurrent, native75]
         displayService.currentByDisplay[1] = hidpiCurrent
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [native75, self.unlocked1080] }
         controller.apply(option, to: panel)
         displayService.failModes = [hidpiCurrent]
         controller.revert(panel)
@@ -145,6 +175,7 @@ final class HiDPIControllerTests: XCTestCase {
         let hidpiCurrent = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 5120, pixelHeight: 2880, refreshRate: 75, cgMode: nil)
         displayService.modesByDisplay[1] = [hidpiCurrent]
         displayService.currentByDisplay[1] = hidpiCurrent
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [hidpiCurrent, self.unlocked1080] }
         controller.refresh()
         controller.apply(option, to: panel)
         controller.handleTermination()
@@ -165,14 +196,14 @@ final class HiDPIControllerTests: XCTestCase {
         XCTAssertEqual(controller.displays, [panel])
     }
 
-    func testRevertSurfacesUnmirrorFailureButClearsState() {
+    func testTerminationStillDestroysWhenUnmirrorFails() {
+        virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
+        controller.refresh()
         controller.apply(option, to: panel)
         virtualService.unmirrorError = VirtualDisplayError.mirrorFailed
-        controller.revert(panel)
-        XCTAssertNotNil(controller.lastError)
+        controller.handleTermination()
         XCTAssertEqual(virtualService.calls.last, "destroy(900)")
         XCTAssertNil(controller.activeOptions["uuid-1"])
-        XCTAssertNil(store.preference(for: "uuid-1"))
     }
 
     func testReapplyAtTargetPreservesStoredOriginalForRevert() {
