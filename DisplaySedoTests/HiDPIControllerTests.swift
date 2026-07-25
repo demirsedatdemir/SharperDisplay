@@ -75,6 +75,41 @@ final class HiDPIControllerTests: XCTestCase {
         XCTAssertEqual(options.map(\.pointWidth), options.map(\.pointWidth).sorted(by: >))
     }
 
+    func testVirtualMirrorSetsNativeScanoutAfterMirror() {
+        let hidpiCurrent = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 5120, pixelHeight: 2880, refreshRate: 75, cgMode: nil)
+        let native75 = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 75, cgMode: nil)
+        let native60 = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 60, cgMode: nil)
+        displayService.modesByDisplay[1] = [hidpiCurrent, native75, native60]
+        displayService.currentByDisplay[1] = hidpiCurrent
+        controller.apply(option, to: panel)
+        XCTAssertEqual(virtualService.calls, ["create(1920x1080)", "mirror(1->900)"])
+        XCTAssertEqual(displayService.setModes.last?.mode, native75)
+    }
+
+    func testRevertVirtualMirrorRestoresOriginalMode() {
+        let hidpiCurrent = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 5120, pixelHeight: 2880, refreshRate: 75, cgMode: nil)
+        let native75 = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 2560, pixelHeight: 1440, refreshRate: 75, cgMode: nil)
+        displayService.modesByDisplay[1] = [hidpiCurrent, native75]
+        displayService.currentByDisplay[1] = hidpiCurrent
+        controller.apply(option, to: panel)
+        controller.revert(panel)
+        XCTAssertEqual(Array(virtualService.calls.suffix(2)), ["unmirror(1)", "destroy(900)"])
+        XCTAssertEqual(displayService.setModes.last?.mode, hidpiCurrent)
+    }
+
+    func testVirtualMirrorStoresOriginalInPreference() {
+        let hidpiCurrent = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 5120, pixelHeight: 2880, refreshRate: 75, cgMode: nil)
+        displayService.modesByDisplay[1] = [hidpiCurrent]
+        displayService.currentByDisplay[1] = hidpiCurrent
+        controller.apply(option, to: panel)
+        XCTAssertEqual(store.preference(for: "uuid-1")?.original?.pixelWidth, 5120)
+    }
+
+    func testCurrentPointSizeReflectsCurrentMode() {
+        displayService.currentByDisplay[1] = ModeInfo(pointWidth: 2560, pointHeight: 1440, pixelWidth: 5120, pixelHeight: 2880, refreshRate: 75, cgMode: nil)
+        XCTAssertEqual(controller.currentPointSize(for: panel), HiDPIOption(pointWidth: 2560, pointHeight: 1440))
+    }
+
     func testRefreshExcludesVirtualDisplays() {
         let virtualInfo = DisplayInfo(id: 900, uuid: "uuid-v", name: "Sanal", pixelWidth: 3840, pixelHeight: 2160, isVirtual: true)
         displayService.displays = [panel, virtualInfo]

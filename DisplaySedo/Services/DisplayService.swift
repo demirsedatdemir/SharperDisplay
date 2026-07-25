@@ -30,13 +30,13 @@ final class DisplayService: DisplayServicing {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16)
         guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return [] }
         return ids.prefix(Int(count)).map { id in
-            let allModes = modes(for: id)
+            let panel = ModeSelection.nativePanelSize(in: modes(for: id))
             return DisplayInfo(
                 id: id,
                 uuid: Self.uuid(for: id),
                 name: Self.name(for: id),
-                pixelWidth: allModes.map(\.pixelWidth).max() ?? 0,
-                pixelHeight: allModes.map(\.pixelHeight).max() ?? 0,
+                pixelWidth: panel?.width ?? 0,
+                pixelHeight: panel?.height ?? 0,
                 isVirtual: CGDisplayVendorNumber(id) == Self.virtualVendorID
             )
         }

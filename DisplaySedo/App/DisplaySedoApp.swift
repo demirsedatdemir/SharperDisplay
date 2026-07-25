@@ -18,5 +18,6 @@ struct DisplaySedoApp: App {
         MenuBarExtra("DisplaySedo", systemImage: "display") {
             MenuBarView(controller: controller)
         }
+        .menuBarExtraStyle(.window)
     }
 }

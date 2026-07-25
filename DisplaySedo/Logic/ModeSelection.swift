@@ -11,6 +11,22 @@ enum ModeSelection {
             .max { $0.refreshRate < $1.refreshRate }
     }
 
+    static func nativePanelSize(in modes: [ModeInfo]) -> (width: Int, height: Int)? {
+        let native = modes.filter { !$0.isHiDPI }
+        let source = native.isEmpty ? modes : native
+        guard let best = source.max(by: { ($0.pixelWidth, $0.pixelHeight) < ($1.pixelWidth, $1.pixelHeight) }) else {
+            return nil
+        }
+        return (best.pixelWidth, best.pixelHeight)
+    }
+
+    static func nativeScanoutMode(in modes: [ModeInfo]) -> ModeInfo? {
+        guard let size = nativePanelSize(in: modes) else { return nil }
+        return modes
+            .filter { !$0.isHiDPI && $0.pixelWidth == size.width && $0.pixelHeight == size.height }
+            .max { $0.refreshRate < $1.refreshRate }
+    }
+
     static func candidateResolutions(panelWidth: Int, panelHeight: Int) -> [HiDPIOption] {
         let aspect = Double(panelWidth) / Double(panelHeight)
         let steps: [(Int, Int)]

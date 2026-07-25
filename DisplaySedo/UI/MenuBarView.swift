@@ -4,36 +4,143 @@ struct MenuBarView: View {
     @ObservedObject var controller: HiDPIController
 
     var body: some View {
-        if controller.displays.isEmpty {
-            Text("Bağlı ekran yok")
+        VStack(alignment: .leading, spacing: 12) {
+            if controller.displays.isEmpty {
+                Text("Bağlı ekran yok")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 12)
+            }
+            ForEach(controller.displays) { display in
+                DisplayPanelSection(controller: controller, display: display)
+            }
+            if let lastError = controller.lastError {
+                Label(lastError, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            Divider()
+            HStack {
+                Text("DisplaySedo")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                Spacer()
+                Button {
+                    NSApplication.shared.terminate(nil)
+                } label: {
+                    Image(systemName: "power")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Çıkış")
+            }
         }
-        ForEach(controller.displays) { display in
-            Section(display.name) {
-                ForEach(controller.options(for: display)) { option in
-                    Button {
-                        controller.apply(option, to: display)
-                    } label: {
-                        if controller.activeOptions[display.uuid] == option {
-                            Label("\(option.pointWidth) × \(option.pointHeight) HiDPI", systemImage: "checkmark")
-                        } else {
-                            Text("\(option.pointWidth) × \(option.pointHeight) HiDPI")
+        .padding(14)
+        .frame(width: 320)
+    }
+}
+
+struct DisplayPanelSection: View {
+    @ObservedObject var controller: HiDPIController
+    let display: DisplayInfo
+    @State private var sliderIndex: Double = 0
+
+    private var options: [HiDPIOption] {
+        controller.options(for: display).sorted { $0.pointWidth < $1.pointWidth }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: display.id == CGMainDisplayID() ? "menubar.dock.rectangle" : "display")
+                Text(display.name)
+                    .fontWeight(.semibold)
+                Spacer()
+                if controller.activeOptions[display.uuid] != nil {
+                    Image(systemName: "sparkles")
+                        .foregroundStyle(.blue)
+                        .help("HiDPI etkin")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.07)))
+
+            HStack {
+                Text("Çözünürlük")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(resolutionLabel)
+                    .monospacedDigit()
+            }
+            .font(.callout)
+            .padding(.horizontal, 4)
+
+            if options.count > 1 {
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.up.backward.and.arrow.down.forward")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Slider(value: $sliderIndex, in: 0...Double(options.count - 1), step: 1) { editing in
+                        if !editing {
+                            applySelection()
                         }
                     }
                 }
-                if controller.activeOptions[display.uuid] != nil {
-                    Button("Varsayılana Dön") {
-                        controller.revert(display)
-                    }
+                .padding(.horizontal, 4)
+            }
+
+            if controller.activeOptions[display.uuid] != nil {
+                Button {
+                    controller.revert(display)
+                } label: {
+                    Label("Varsayılana Dön", systemImage: "arrow.uturn.backward")
+                        .frame(maxWidth: .infinity)
                 }
+                .controlSize(.small)
             }
         }
-        if let lastError = controller.lastError {
-            Divider()
-            Text("Hata: \(lastError)")
+        .onAppear { syncSlider() }
+        .onChange(of: controller.activeOptions[display.uuid]) { syncSlider() }
+        .onChange(of: controller.displays) { syncSlider() }
+    }
+
+    private var resolutionLabel: String {
+        let selected = selectedOption()
+        if let current = controller.currentPointSize(for: display), selected == nil || selected == current {
+            return "\(current.pointWidth) × \(current.pointHeight)"
         }
-        Divider()
-        Button("Çıkış") {
-            NSApplication.shared.terminate(nil)
+        if let selected {
+            return "\(selected.pointWidth) × \(selected.pointHeight)"
+        }
+        return "—"
+    }
+
+    private func selectedOption() -> HiDPIOption? {
+        let list = options
+        guard !list.isEmpty else { return nil }
+        let index = min(max(Int(sliderIndex.rounded()), 0), list.count - 1)
+        return list[index]
+    }
+
+    private func applySelection() {
+        guard let option = selectedOption() else { return }
+        if option == controller.currentPointSize(for: display), controller.activeOptions[display.uuid] == nil {
+            return
+        }
+        controller.apply(option, to: display)
+    }
+
+    private func syncSlider() {
+        let list = options
+        guard !list.isEmpty else { return }
+        let current = controller.activeOptions[display.uuid] ?? controller.currentPointSize(for: display)
+        if let current, let index = list.firstIndex(where: { $0 == current }) {
+            sliderIndex = Double(index)
+        } else if let current, let index = list.lastIndex(where: { $0.pointWidth <= current.pointWidth }) {
+            sliderIndex = Double(index)
+        } else {
+            sliderIndex = Double(list.count - 1)
         }
     }
 }
