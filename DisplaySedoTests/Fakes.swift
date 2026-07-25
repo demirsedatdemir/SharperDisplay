@@ -36,7 +36,6 @@ final class FakeVirtualDisplayService: VirtualDisplayServicing {
     var isAvailable = true
     var nextDisplayID: CGDirectDisplayID = 900
     var mirrorError: Error?
-    var unmirrorError: Error?
     private(set) var calls: [String] = []
 
     func createDisplay(name: String, pointSizes: [HiDPIOption], refreshRate: Double) throws -> CGDirectDisplayID {
@@ -46,15 +45,10 @@ final class FakeVirtualDisplayService: VirtualDisplayServicing {
 
     var onMirror: (() -> Void)?
 
-    func mirror(physical: CGDirectDisplayID, onto virtualID: CGDirectDisplayID) throws {
+    func attach(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) throws {
         if let mirrorError { throw mirrorError }
-        calls.append("mirror(\(physical)->\(virtualID))")
+        calls.append("attach(\(virtualID)->\(physical))")
         onMirror?()
-    }
-
-    func unmirror(physical: CGDirectDisplayID) throws {
-        if let unmirrorError { throw unmirrorError }
-        calls.append("unmirror(\(physical))")
     }
 
     func destroyDisplay(_ id: CGDirectDisplayID) {

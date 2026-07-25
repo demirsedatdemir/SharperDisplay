@@ -134,22 +134,18 @@ final class HiDPIController: ObservableObject {
         let ladder = options(for: display)
         let virtualID = try virtualService.createDisplay(name: display.name, pointSizes: ladder, refreshRate: 60)
         do {
-            try virtualService.mirror(physical: display.id, onto: virtualID)
+            try virtualService.attach(virtualID: virtualID, to: display.id)
         } catch {
             virtualService.destroyDisplay(virtualID)
             throw error
         }
-        var desired = origins
-        desired.removeValue(forKey: display.id)
-        desired[virtualID] = origins[display.id] ?? .zero
-        try? displayService.setOrigins(desired)
+        try? displayService.setOrigins(origins)
         mirrorSessions[display.uuid] = MirrorSession(virtualID: virtualID, origins: origins)
     }
 
     private func dismantleMirror(on display: DisplayInfo) {
         if let session = mirrorSessions[display.uuid] {
-            defer { virtualService.destroyDisplay(session.virtualID) }
-            try? virtualService.unmirror(physical: display.id)
+            virtualService.destroyDisplay(session.virtualID)
             try? restoreMode(originals[display.uuid], on: display)
             try? displayService.setOrigins(session.origins)
             mirrorSessions[display.uuid] = nil

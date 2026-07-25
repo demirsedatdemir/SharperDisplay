@@ -39,7 +39,7 @@ final class HiDPIControllerReconfigurationTests: XCTestCase {
         virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
         store.set(DisplayPreference(method: .virtualMirror, pointWidth: 1920, pointHeight: 1080), for: "uuid-1")
         controller.handleDisplaysChanged()
-        XCTAssertEqual(virtualService.calls, ["create(5)", "mirror(1->900)"])
+        XCTAssertEqual(virtualService.calls, ["create(5)", "attach(900->1)"])
         XCTAssertEqual(controller.activeOptions["uuid-1"], option)
     }
 
@@ -47,6 +47,6 @@ final class HiDPIControllerReconfigurationTests: XCTestCase {
         virtualService.onMirror = { self.displayService.modesByDisplay[1] = [self.unlocked1080] }
         store.set(DisplayPreference(method: .virtualMirror, pointWidth: 1920, pointHeight: 1080), for: "uuid-1")
         controller.start()
-        XCTAssertEqual(virtualService.calls, ["create(5)", "mirror(1->900)"])
+        XCTAssertEqual(virtualService.calls, ["create(5)", "attach(900->1)"])
     }
 }

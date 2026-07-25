@@ -4,8 +4,7 @@ import Foundation
 protocol VirtualDisplayServicing {
     var isAvailable: Bool { get }
     func createDisplay(name: String, pointSizes: [HiDPIOption], refreshRate: Double) throws -> CGDirectDisplayID
-    func mirror(physical: CGDirectDisplayID, onto virtualID: CGDirectDisplayID) throws
-    func unmirror(physical: CGDirectDisplayID) throws
+    func attach(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) throws
     func destroyDisplay(_ id: CGDirectDisplayID)
 }
 
@@ -75,27 +74,21 @@ final class VirtualDisplayService: VirtualDisplayServicing {
         return display
     }
 
-    func mirror(physical: CGDirectDisplayID, onto virtualID: CGDirectDisplayID) throws {
+    func attach(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) throws {
         for attempt in 0..<4 {
             if attempt > 0 { usleep(500_000) }
-            if configureMirror(physical: physical, target: virtualID) == .success {
+            if configureMirror(slave: virtualID, master: physical) == .success {
                 return
             }
         }
         throw VirtualDisplayError.mirrorFailed
     }
 
-    func unmirror(physical: CGDirectDisplayID) throws {
-        guard configureMirror(physical: physical, target: kCGNullDirectDisplay) == .success else {
-            throw VirtualDisplayError.mirrorFailed
-        }
-    }
-
-    private func configureMirror(physical: CGDirectDisplayID, target: CGDirectDisplayID) -> CGError {
+    private func configureMirror(slave: CGDirectDisplayID, master: CGDirectDisplayID) -> CGError {
         var config: CGDisplayConfigRef?
         let begin = CGBeginDisplayConfiguration(&config)
         guard begin == .success else { return begin }
-        let configure = CGConfigureDisplayMirrorOfDisplay(config, physical, target)
+        let configure = CGConfigureDisplayMirrorOfDisplay(config, slave, master)
         guard configure == .success else {
             CGCancelDisplayConfiguration(config)
             return configure
