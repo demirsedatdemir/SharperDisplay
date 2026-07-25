@@ -40,6 +40,12 @@ final class PreferenceStore {
     }
 
     private let brightnessKey = "displayBrightness"
+    private let keyTakeoverKey = "brightnessKeyTakeover"
+
+    var keyTakeoverEnabled: Bool {
+        get { defaults.object(forKey: keyTakeoverKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: keyTakeoverKey) }
+    }
 
     func brightness(for uuid: String) -> Double? {
         allBrightness()[uuid]

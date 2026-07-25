@@ -31,6 +31,16 @@ struct MenuBarView: View {
                     .foregroundStyle(.orange)
             }
             Divider()
+            Toggle(isOn: Binding(
+                get: { brightness.keyTakeoverEnabled },
+                set: { brightness.setKeyTakeover($0) }
+            )) {
+                Label("Parlaklık tuşlarını devral", systemImage: "keyboard")
+                    .font(.caption)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            Divider()
             HStack {
                 Text("DisplaySedo")
                     .font(.caption)

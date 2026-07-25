@@ -9,20 +9,34 @@ final class BrightnessController: ObservableObject {
 
     @Published private(set) var levels: [String: Double] = [:]
     @Published private(set) var keysEnabled = false
+    @Published private(set) var keyTakeoverEnabled = true
 
     private var displays: [DisplayInfo] = []
     private let displayService: DisplayServicing
     private let brightnessService: BrightnessServicing
+    private let systemBrightness: SystemBrightnessControlling
+    private let keyRemap: KeyRemapping
     private let store: PreferenceStore
+    private let cursorDisplayResolver: (() -> CGDirectDisplayID?)?
     private var keyMonitor: MediaKeyMonitor?
     private var keyRetryTask: Task<Void, Never>?
     private var screenObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
 
-    init(displayService: DisplayServicing, brightnessService: BrightnessServicing, store: PreferenceStore) {
+    init(
+        displayService: DisplayServicing,
+        brightnessService: BrightnessServicing,
+        systemBrightness: SystemBrightnessControlling,
+        keyRemap: KeyRemapping,
+        store: PreferenceStore,
+        cursorDisplayResolver: (() -> CGDirectDisplayID?)? = nil
+    ) {
         self.displayService = displayService
         self.brightnessService = brightnessService
+        self.systemBrightness = systemBrightness
+        self.keyRemap = keyRemap
         self.store = store
+        self.cursorDisplayResolver = cursorDisplayResolver
     }
 
     func level(for display: DisplayInfo) -> Double {
@@ -46,7 +60,9 @@ final class BrightnessController: ObservableObject {
 
     func start() {
         refreshDisplays()
+        keyTakeoverEnabled = store.keyTakeoverEnabled
         startKeyCapture()
+        applyKeyTakeover()
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
@@ -63,7 +79,22 @@ final class BrightnessController: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.resetAll()
+                self?.keyRemap.remove()
             }
+        }
+    }
+
+    func setKeyTakeover(_ enabled: Bool) {
+        keyTakeoverEnabled = enabled
+        store.keyTakeoverEnabled = enabled
+        applyKeyTakeover()
+    }
+
+    private func applyKeyTakeover() {
+        if keyTakeoverEnabled, keysEnabled {
+            keyRemap.install()
+        } else {
+            keyRemap.remove()
         }
     }
 
@@ -125,6 +156,7 @@ final class BrightnessController: ObservableObject {
                 if monitor.start() {
                     self.keysEnabled = true
                     self.keyRetryTask = nil
+                    self.applyKeyTakeover()
                     return
                 }
             }
@@ -136,16 +168,30 @@ final class BrightnessController: ObservableObject {
             Self.log.notice("no display resolved under cursor")
             return false
         }
-        guard !display.isBuiltin else {
-            Self.log.notice("cursor on builtin display, passing key to system")
-            return false
+        let direction = key == .brightnessUp ? 1 : -1
+        if display.isBuiltin {
+            return stepSystemBrightness(direction, on: display)
         }
-        step(key == .brightnessUp ? 1 : -1, for: display)
+        step(direction, for: display)
         Self.log.notice("adjusted \(display.name, privacy: .public) to \(BrightnessMath.percentage(self.level(for: display)))%")
         return true
     }
 
+    private func stepSystemBrightness(_ direction: Int, on display: DisplayInfo) -> Bool {
+        guard systemBrightness.canControl(display.id), let current = systemBrightness.level(of: display.id) else {
+            Self.log.notice("system brightness unavailable for builtin, passing key through")
+            return false
+        }
+        let target = min(max(current + Double(direction) * BrightnessMath.step, 0), 1)
+        guard systemBrightness.setLevel(target, on: display.id) else { return false }
+        Self.log.notice("adjusted builtin to \(Int((target * 100).rounded()))%")
+        return true
+    }
+
     private func displayUnderCursor() -> DisplayInfo? {
+        if let cursorDisplayResolver {
+            return cursorDisplayResolver().flatMap { resolve(displayID: $0) }
+        }
         let cursor = NSEvent.mouseLocation
         if let screen = NSScreen.screens.first(where: { NSMouseInRect(cursor, $0.frame, false) }),
            let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,

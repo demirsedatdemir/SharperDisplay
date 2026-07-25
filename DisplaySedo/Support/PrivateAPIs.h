@@ -48,4 +48,8 @@ extern IOReturn IOAVServiceCopyEDID(IOAVService service, CFDataRef *edid);
 extern IOReturn IOAVServiceReadI2C(IOAVService service, uint32_t chipAddress, uint32_t offset, void *outputBuffer, uint32_t outputBufferSize);
 extern IOReturn IOAVServiceWriteI2C(IOAVService service, uint32_t chipAddress, uint32_t dataAddress, void *inputBuffer, uint32_t inputBufferSize);
 
+extern int DisplayServicesGetBrightness(CGDirectDisplayID display, float *brightness);
+extern int DisplayServicesSetBrightness(CGDirectDisplayID display, float brightness);
+extern int DisplayServicesCanChangeBrightness(CGDirectDisplayID display);
+
 #endif

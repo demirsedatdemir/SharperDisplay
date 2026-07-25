@@ -12,6 +12,8 @@ enum MediaKey {
 final class MediaKeyMonitor {
     private static let systemDefinedType: UInt32 = 14
     private static let auxControlSubtype: Int16 = 8
+    private static let brightnessUpKeyCodes: Set<Int64> = [144, 105]
+    private static let brightnessDownKeyCodes: Set<Int64> = [145, 107]
     private static let log = Logger(subsystem: "com.sedo.DisplaySedo", category: "keys")
 
     private var tap: CFMachPort?
@@ -38,7 +40,7 @@ final class MediaKeyMonitor {
             Self.log.notice("event tap not started: process is not AX trusted")
             return false
         }
-        let mask = CGEventMask(1 << Self.systemDefinedType)
+        let mask = CGEventMask(1 << Self.systemDefinedType) | CGEventMask(1 << CGEventType.keyDown.rawValue)
         guard let port = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
@@ -80,6 +82,20 @@ final class MediaKeyMonitor {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
             return Unmanaged.passUnretained(event)
+        }
+        if type == .keyDown {
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            let key: MediaKey
+            if Self.brightnessUpKeyCodes.contains(code) {
+                key = .brightnessUp
+            } else if Self.brightnessDownKeyCodes.contains(code) {
+                key = .brightnessDown
+            } else {
+                return Unmanaged.passUnretained(event)
+            }
+            let consumed = handler(key)
+            Self.log.notice("remapped brightness key \(code) consumed=\(consumed)")
+            return consumed ? nil : Unmanaged.passUnretained(event)
         }
         guard type.rawValue == Self.systemDefinedType,
               let nsEvent = NSEvent(cgEvent: event),

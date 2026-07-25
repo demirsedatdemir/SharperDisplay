@@ -1,6 +1,34 @@
 import XCTest
 @testable import DisplaySedo
 
+final class FakeSystemBrightness: SystemBrightnessControlling {
+    var controllable: Set<CGDirectDisplayID> = []
+    var levels: [CGDirectDisplayID: Double] = [:]
+    private(set) var setCalls: [(level: Double, display: CGDirectDisplayID)] = []
+
+    func canControl(_ displayID: CGDirectDisplayID) -> Bool { controllable.contains(displayID) }
+
+    func level(of displayID: CGDirectDisplayID) -> Double? { levels[displayID] }
+
+    @discardableResult
+    func setLevel(_ level: Double, on displayID: CGDirectDisplayID) -> Bool {
+        setCalls.append((level, displayID))
+        levels[displayID] = level
+        return true
+    }
+}
+
+final class FakeKeyRemap: KeyRemapping {
+    private(set) var installs = 0
+    private(set) var removals = 0
+
+    @discardableResult
+    func install() -> Bool { installs += 1; return true }
+
+    @discardableResult
+    func remove() -> Bool { removals += 1; return true }
+}
+
 final class FakeBrightnessService: BrightnessServicing {
     var backendByDisplay: [CGDirectDisplayID: BrightnessBackend] = [:]
     var applied: [(level: Double, display: CGDirectDisplayID)] = []
@@ -23,8 +51,11 @@ final class FakeBrightnessService: BrightnessServicing {
 final class BrightnessControllerTests: XCTestCase {
     private var displayService: FakeDisplayService!
     private var brightnessService: FakeBrightnessService!
+    private var systemBrightness: FakeSystemBrightness!
+    private var keyRemap: FakeKeyRemap!
     private var store: PreferenceStore!
     private var controller: BrightnessController!
+    private var cursorDisplay: CGDirectDisplayID? = 2
     private let external = DisplayInfo(id: 2, uuid: "uuid-ext", name: "LEN", pixelWidth: 2560, pixelHeight: 1440, isVirtual: false, isBuiltin: false)
     private let builtin = DisplayInfo(id: 1, uuid: "uuid-int", name: "Built-in", pixelWidth: 3420, pixelHeight: 2224, isVirtual: false, isBuiltin: true)
 
@@ -40,7 +71,17 @@ final class BrightnessControllerTests: XCTestCase {
             2: CGRect(x: 0, y: 0, width: 2560, height: 1440),
             1: CGRect(x: 651, y: 1440, width: 1710, height: 1112),
         ]
-        controller = BrightnessController(displayService: displayService, brightnessService: brightnessService, store: store)
+        systemBrightness = FakeSystemBrightness()
+        keyRemap = FakeKeyRemap()
+        cursorDisplay = 2
+        controller = BrightnessController(
+            displayService: displayService,
+            brightnessService: brightnessService,
+            systemBrightness: systemBrightness,
+            keyRemap: keyRemap,
+            store: store,
+            cursorDisplayResolver: { [weak self] in self?.cursorDisplay }
+        )
         controller.refreshDisplays()
     }
 
@@ -82,6 +123,40 @@ final class BrightnessControllerTests: XCTestCase {
     func testResetAllResetsEveryDisplay() {
         controller.resetAll()
         XCTAssertEqual(Set(brightnessService.resets), [1, 2])
+    }
+
+    func testBuiltinKeyUsesSystemBrightness() {
+        systemBrightness.controllable = [1]
+        systemBrightness.levels[1] = 0.5
+        cursorDisplay = 1
+        XCTAssertTrue(controller.handle(.brightnessDown))
+        XCTAssertEqual(systemBrightness.setCalls.last?.display, 1)
+        XCTAssertEqual(systemBrightness.setCalls.last?.level ?? 0, 0.5 - 1.0 / 16.0, accuracy: 0.0001)
+    }
+
+    func testBuiltinKeyPassesThroughWhenSystemCannotControl() {
+        cursorDisplay = 1
+        XCTAssertFalse(controller.handle(.brightnessUp))
+        XCTAssertTrue(systemBrightness.setCalls.isEmpty)
+    }
+
+    func testExternalKeyAdjustsOurBrightness() {
+        cursorDisplay = 2
+        controller.setLevel(1.0, for: external)
+        XCTAssertTrue(controller.handle(.brightnessDown))
+        XCTAssertEqual(controller.level(for: external), 1.0 - 1.0 / 16.0, accuracy: 0.0001)
+        XCTAssertTrue(systemBrightness.setCalls.isEmpty)
+    }
+
+    func testMirroredVirtualDisplayResolvesToPhysical() {
+        cursorDisplay = 999
+        XCTAssertFalse(controller.handle(.brightnessUp))
+    }
+
+    func testDisablingTakeoverRemovesRemap() {
+        controller.setKeyTakeover(false)
+        XCTAssertEqual(keyRemap.removals, 1)
+        XCTAssertFalse(store.keyTakeoverEnabled)
     }
 
     func testBackendReflectsService() {

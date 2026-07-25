@@ -16,6 +16,8 @@ struct DisplaySedoApp: App {
         let brightness = BrightnessController(
             displayService: displayService,
             brightnessService: BrightnessService(),
+            systemBrightness: SystemBrightness(),
+            keyRemap: KeyRemapService(),
             store: store
         )
         controller.start()
