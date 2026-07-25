@@ -75,8 +75,8 @@ final class VirtualDisplayService: VirtualDisplayServicing {
     }
 
     func attach(virtualID: CGDirectDisplayID, to physical: CGDirectDisplayID) throws {
-        for attempt in 0..<4 {
-            if attempt > 0 { usleep(500_000) }
+        for attempt in 0..<10 {
+            if attempt > 0 { usleep(600_000) }
             if configureMirror(slave: virtualID, master: physical) == .success {
                 return
             }
