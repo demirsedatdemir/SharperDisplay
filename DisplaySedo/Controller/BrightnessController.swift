@@ -177,7 +177,7 @@ final class BrightnessController: ObservableObject {
         }
         step(direction, for: display)
         let level = level(for: display)
-        osd.showBrightness(level, on: display.id)
+        osd.showBrightness(level, displayName: display.name, on: display.id)
         Self.log.notice("adjusted \(display.name, privacy: .public) to \(BrightnessMath.percentage(level))%")
         return true
     }
@@ -189,7 +189,7 @@ final class BrightnessController: ObservableObject {
         }
         let target = min(max(current + Double(direction) * BrightnessMath.step, 0), 1)
         guard systemBrightness.setLevel(target, on: display.id) else { return false }
-        osd.showBrightness(target, on: display.id)
+        osd.showBrightness(target, displayName: display.name, on: display.id)
         Self.log.notice("adjusted builtin to \(Int((target * 100).rounded()))%")
         return true
     }

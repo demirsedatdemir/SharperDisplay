@@ -4,23 +4,24 @@ import SwiftUI
 
 @MainActor
 protocol OSDPresenting {
-    func showBrightness(_ level: Double, on displayID: CGDirectDisplayID)
+    func showBrightness(_ level: Double, displayName: String, on displayID: CGDirectDisplayID)
 }
 
 @MainActor
 final class OSDService: OSDPresenting {
     private var panel: NSPanel?
     private var hideTask: Task<Void, Never>?
-    private let visibleSeconds: Double = 1.1
-    private let fadeSeconds: Double = 0.35
-    private let size = CGSize(width: 200, height: 200)
-    private let bottomInset: CGFloat = 140
+    private let visibleSeconds: Double = 1.2
+    private let fadeSeconds: Double = 0.3
+    private let size = CGSize(width: 280, height: 62)
+    private let edgeInset: CGFloat = 16
+    private let menuBarGap: CGFloat = 8
 
-    func showBrightness(_ level: Double, on displayID: CGDirectDisplayID) {
+    func showBrightness(_ level: Double, displayName: String, on displayID: CGDirectDisplayID) {
         guard let screen = screen(for: displayID) else { return }
         let panel = panel ?? makePanel()
         self.panel = panel
-        panel.contentView = NSHostingView(rootView: BrightnessOSDView(level: level))
+        panel.contentView = NSHostingView(rootView: BrightnessOSDView(level: level, displayName: displayName))
         panel.setFrame(frame(on: screen), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
@@ -36,7 +37,7 @@ final class OSDService: OSDPresenting {
         )
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = false
+        panel.hasShadow = true
         panel.level = .screenSaver
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
@@ -45,9 +46,10 @@ final class OSDService: OSDPresenting {
     }
 
     private func frame(on screen: NSScreen) -> CGRect {
+        let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
         let origin = CGPoint(
-            x: screen.frame.midX - size.width / 2,
-            y: screen.frame.minY + bottomInset
+            x: screen.frame.maxX - size.width - edgeInset,
+            y: screen.frame.maxY - menuBarHeight - menuBarGap - size.height
         )
         return CGRect(origin: origin, size: size)
     }

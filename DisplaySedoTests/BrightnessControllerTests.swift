@@ -31,10 +31,10 @@ final class FakeKeyRemap: KeyRemapping {
 
 @MainActor
 final class FakeOSD: OSDPresenting {
-    private(set) var shown: [(level: Double, display: CGDirectDisplayID)] = []
+    private(set) var shown: [(level: Double, name: String, display: CGDirectDisplayID)] = []
 
-    func showBrightness(_ level: Double, on displayID: CGDirectDisplayID) {
-        shown.append((level, displayID))
+    func showBrightness(_ level: Double, displayName: String, on displayID: CGDirectDisplayID) {
+        shown.append((level, displayName, displayID))
     }
 }
 
@@ -170,6 +170,7 @@ final class BrightnessControllerTests: XCTestCase {
         controller.setLevel(1.0, for: external)
         _ = controller.handle(.brightnessDown)
         XCTAssertEqual(osd.shown.last?.display, 2)
+        XCTAssertEqual(osd.shown.last?.name, "LEN")
         XCTAssertEqual(osd.shown.last?.level ?? 0, 1.0 - 1.0 / 16.0, accuracy: 0.0001)
     }
 
