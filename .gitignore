@@ -4,3 +4,4 @@ build/
 build-release/
 .superpowers/
 DisplaySedo.xcodeproj/
+dist/

@@ -44,7 +44,16 @@ when you are working on the external monitor.
 
 ## Install
 
-No notarized release yet, so build it yourself (takes about a minute):
+**[⬇️ Download DisplaySedo 1.0.0](https://github.com/tdsrmd/DisplaySedo/releases/latest/download/DisplaySedo-1.0.0.dmg)** — open the
+disk image and drag the app to Applications. That's it.
+
+The build is signed with a Developer ID and notarized by Apple, so there are no
+security warnings and no Terminal commands to run.
+
+To use the brightness keys, grant **System Settings → Privacy & Security →
+Accessibility → DisplaySedo** once. Everything else works without it.
+
+### Build from source
 
 ```sh
 git clone https://github.com/tdsrmd/DisplaySedo.git
@@ -53,14 +62,10 @@ brew install xcodegen
 xcodegen generate
 xcodebuild build -project DisplaySedo.xcodeproj -scheme DisplaySedo -configuration Release -derivedDataPath build
 cp -R build/Build/Products/Release/DisplaySedo.app /Applications/
-open /Applications/DisplaySedo.app
 ```
 
-Then grant **System Settings → Privacy & Security → Accessibility → DisplaySedo**
-if you want the brightness keys. Everything else works without it.
-
-> The app is ad-hoc signed, so macOS invalidates that permission every time you
-> replace the bundle — re-grant it after each rebuild.
+A local build is ad-hoc signed, so macOS invalidates the Accessibility grant
+every time you replace the bundle — re-grant it after each rebuild.
 
 ## How it works
 
