@@ -1,5 +1,5 @@
 import XCTest
-@testable import DisplaySedo
+@testable import SharperDisplay
 
 @MainActor
 final class HiDPIControllerReconfigurationTests: XCTestCase {

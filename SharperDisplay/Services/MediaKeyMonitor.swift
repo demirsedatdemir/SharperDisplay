@@ -14,7 +14,7 @@ final class MediaKeyMonitor {
     private static let auxControlSubtype: Int16 = 8
     private static let brightnessUpKeyCodes: Set<Int64> = [144, 105]
     private static let brightnessDownKeyCodes: Set<Int64> = [145, 107]
-    private static let log = Logger(subsystem: "com.sedo.DisplaySedo", category: "keys")
+    private static let log = Logger(subsystem: "com.sedo.SharperDisplay", category: "keys")
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?

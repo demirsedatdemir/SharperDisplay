@@ -1,5 +1,5 @@
 import CoreGraphics
-@testable import DisplaySedo
+@testable import SharperDisplay
 
 final class FakeDisplayService: DisplayServicing {
     var displays: [DisplayInfo] = []

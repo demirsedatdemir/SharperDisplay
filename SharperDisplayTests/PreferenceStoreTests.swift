@@ -1,5 +1,5 @@
 import XCTest
-@testable import DisplaySedo
+@testable import SharperDisplay
 
 final class PreferenceStoreTests: XCTestCase {
     private var defaults: UserDefaults!

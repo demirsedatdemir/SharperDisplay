@@ -61,7 +61,7 @@ struct MenuBarView: View {
 
     private var footer: some View {
         HStack {
-            Text("DisplaySedo")
+            Text("SharperDisplay")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
             Spacer()

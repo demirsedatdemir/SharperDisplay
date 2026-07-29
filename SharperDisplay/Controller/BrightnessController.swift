@@ -5,7 +5,7 @@ import os
 
 @MainActor
 final class BrightnessController: ObservableObject {
-    private static let log = Logger(subsystem: "com.sedo.DisplaySedo", category: "brightness")
+    private static let log = Logger(subsystem: "com.sedo.SharperDisplay", category: "brightness")
 
     @Published private(set) var levels: [String: Double] = [:]
     @Published private(set) var keysEnabled = false

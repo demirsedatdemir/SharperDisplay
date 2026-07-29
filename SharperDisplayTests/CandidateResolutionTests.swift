@@ -1,5 +1,5 @@
 import XCTest
-@testable import DisplaySedo
+@testable import SharperDisplay
 
 final class CandidateResolutionTests: XCTestCase {
     func testSixteenNinePanelGetsStandardSteps() {

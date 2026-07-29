@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct DisplaySedoApp: App {
+struct SharperDisplayApp: App {
     @StateObject private var controller: HiDPIController
     @StateObject private var brightness: BrightnessController
 
@@ -28,7 +28,7 @@ struct DisplaySedoApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("DisplaySedo", systemImage: "display") {
+        MenuBarExtra("SharperDisplay", systemImage: "display") {
             MenuBarView(controller: controller, brightness: brightness)
         }
         .menuBarExtraStyle(.window)

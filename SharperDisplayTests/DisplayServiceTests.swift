@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import DisplaySedo
+@testable import SharperDisplay
 
 final class DisplayServiceTests: XCTestCase {
     func testActiveDisplaysMatchesAttachedScreens() {

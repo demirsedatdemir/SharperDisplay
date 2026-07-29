@@ -1,5 +1,5 @@
 import XCTest
-@testable import DisplaySedo
+@testable import SharperDisplay
 
 final class ModeSelectionTests: XCTestCase {
     private func mode(_ pw: Int, _ ph: Int, px: Int, py: Int, hz: Double = 60) -> ModeInfo {

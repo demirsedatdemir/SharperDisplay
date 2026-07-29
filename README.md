@@ -1,4 +1,4 @@
-<h1 align="center">DisplaySedo</h1>
+<h1 align="center">SharperDisplay</h1>
 
 <p align="center">
   <b>Free HiDPI scaling and per-display brightness for external monitors on macOS.</b><br>
@@ -23,7 +23,7 @@ downsampled — is simply not offered. And since macOS 26, the brightness keys n
 longer reach third-party apps at all, so they always dim the laptop screen even
 when you are working on the external monitor.
 
-**DisplaySedo fixes both.**
+**SharperDisplay fixes both.**
 
 ## Features
 
@@ -44,24 +44,24 @@ when you are working on the external monitor.
 
 ## Install
 
-**[⬇️ Download DisplaySedo 1.0.0](https://github.com/tdsrmd/DisplaySedo/releases/latest/download/DisplaySedo-1.0.0.dmg)** — open the
+**[⬇️ Download SharperDisplay 1.0.0](https://github.com/tdsrmd/SharperDisplay/releases/latest/download/SharperDisplay-1.0.0.dmg)** — open the
 disk image and drag the app to Applications. That's it.
 
 The build is signed with a Developer ID and notarized by Apple, so there are no
 security warnings and no Terminal commands to run.
 
 To use the brightness keys, grant **System Settings → Privacy & Security →
-Accessibility → DisplaySedo** once. Everything else works without it.
+Accessibility → SharperDisplay** once. Everything else works without it.
 
 ### Build from source
 
 ```sh
-git clone https://github.com/tdsrmd/DisplaySedo.git
-cd DisplaySedo
+git clone https://github.com/tdsrmd/SharperDisplay.git
+cd SharperDisplay
 brew install xcodegen
 xcodegen generate
-xcodebuild build -project DisplaySedo.xcodeproj -scheme DisplaySedo -configuration Release -derivedDataPath build
-cp -R build/Build/Products/Release/DisplaySedo.app /Applications/
+xcodebuild build -project SharperDisplay.xcodeproj -scheme SharperDisplay -configuration Release -derivedDataPath build
+cp -R build/Build/Products/Release/SharperDisplay.app /Applications/
 ```
 
 A local build is ad-hoc signed, so macOS invalidates the Accessibility grant
@@ -73,7 +73,7 @@ Three macOS limitations had to be worked around. Each solution was verified
 against real hardware rather than assumed:
 
 **1. HiDPI modes are hidden for most external displays.**
-DisplaySedo creates a virtual display carrying a ladder of 2× modes and attaches
+SharperDisplay creates a virtual display carrying a ladder of 2× modes and attaches
 it to the physical display as a *mirror slave* — the physical display stays the
 master, so it keeps its position, its main-display status and your window
 layout. macOS then exposes the full HiDPI mode list for the physical display,
@@ -81,13 +81,13 @@ and switching between them is an ordinary `CGDisplaySetDisplayMode` call.
 
 **2. macOS 26 swallows the brightness keys.**
 On Tahoe the keys never reach `CGEventTap` — not at session level, not even at
-HID level. DisplaySedo remaps them at the HID layer with `hidutil`, catches the
+HID level. SharperDisplay remaps them at the HID layer with `hidutil`, catches the
 remapped keys, and drives brightness itself: the app's own control for external
 displays, `DisplayServices` for the built-in one. The remap is removed when the
 app quits and can be switched off from the panel.
 
 **3. The Tahoe on-screen display cannot be driven by third-party apps.**
-Its fill value is ignored, so DisplaySedo draws its own HUD using
+Its fill value is ignored, so SharperDisplay draws its own HUD using
 `NSGlassEffectView` — the same Liquid Glass view the system uses — positioned
 and measured to match the native one.
 
@@ -108,14 +108,14 @@ frameworks. Private API usage is confined to `Support/PrivateAPIs.h` and the
 services importing it.
 
 ```sh
-xcodebuild test -project DisplaySedo.xcodeproj -scheme DisplaySedo -destination 'platform=macOS'
+xcodebuild test -project SharperDisplay.xcodeproj -scheme SharperDisplay -destination 'platform=macOS'
 ```
 
 ## Troubleshooting
 
 **Brightness keys still change the laptop screen.**
-The Accessibility grant is stale — remove DisplaySedo from the Accessibility
-list, add `/Applications/DisplaySedo.app` again, and toggle it on. The app picks
+The Accessibility grant is stale — remove SharperDisplay from the Accessibility
+list, add `/Applications/SharperDisplay.app` again, and toggle it on. The app picks
 it up within a few seconds.
 
 **"Mirroring failed" right after (re)launching.**
@@ -133,7 +133,7 @@ control automatically when DDC works.
 [BetterDisplay](https://github.com/waydabber/BetterDisplay) is the far more
 featureful (and excellent) app in this space, with a paid Pro tier.
 [MonitorControl](https://github.com/MonitorControl/MonitorControl) is free but
-does not do HiDPI and cannot intercept brightness keys on macOS 26. DisplaySedo
+does not do HiDPI and cannot intercept brightness keys on macOS 26. SharperDisplay
 is deliberately small: HiDPI, brightness, keys — nothing else.
 
 ## Contributing
