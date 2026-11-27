@@ -44,7 +44,7 @@ when you are working on the external monitor.
 
 ## Install
 
-**[⬇️ Download SharperDisplay 1.0.0](https://github.com/tdsrmd/SharperDisplay/releases/latest/download/SharperDisplay-1.0.0.dmg)** — open the
+**[⬇️ Download SharperDisplay 1.0.0](https://github.com/demirsedatdemir/SharperDisplay/releases/latest/download/SharperDisplay-1.0.0.dmg)** — open the
 disk image and drag the app to Applications. That's it.
 
 The build is signed with a Developer ID and notarized by Apple, so there are no
@@ -56,7 +56,7 @@ Accessibility → SharperDisplay** once. Everything else works without it.
 ### Build from source
 
 ```sh
-git clone https://github.com/tdsrmd/SharperDisplay.git
+git clone https://github.com/demirsedatdemir/SharperDisplay.git
 cd SharperDisplay
 brew install xcodegen
 xcodegen generate
